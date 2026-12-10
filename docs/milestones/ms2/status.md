@@ -71,7 +71,9 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
   fallback in that case (same computation), job rerun. Baselines on the authors' prior test set moved
   from 7d to 2h. Two leftover continuation jobs of finished runs cancelled. The rerun then failed at fp16: the
   fallback returned float32; it now casts back to the input dtype like their Triton path
-  (`docs/third-party.md`), timing rerun as 5448929.
+  (`docs/third-party.md`), timing rerun as 5448929. The full test suite in the TabPFN container
+  ran past the 15-min test partition; `hydra.sh test` now takes `--long` (2h) and pytest arguments.
+  For the final full run (S2) use `bash cluster/hydra.sh test --tabpfn --long`.
 
 - 2026-12-10 (B): Paper-recipe timing: 0.18 s/step on an A100, about 13.5 h per run; Do and Dont
   queued. `make_ms2_report.py` follows the analysis plan: several result folders, ratio with 95%
