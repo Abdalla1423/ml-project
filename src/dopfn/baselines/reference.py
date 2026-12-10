@@ -13,6 +13,7 @@ artifacts`` (or by cloning ``Do-PFN`` at the commit in ``docs/third-party.md``) 
 
 import contextlib
 import os
+import shutil
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -38,6 +39,28 @@ def artifacts_available(root: str | Path | None = None) -> bool:
     """Whether all weight files of the authors' model are present."""
     folder = artifacts_root(root) / "artifacts"
     return all((folder / name).is_file() for name in ARTIFACT_FILES)
+
+
+def c_compiler_available() -> bool:
+    """Whether Triton can build its GPU kernels: it needs ``$CC``, ``gcc`` or ``clang``."""
+    return any(shutil.which(cc) for cc in (os.environ.get("CC"), "gcc", "clang") if cc)
+
+
+def use_pytorch_layer_norm_without_compiler() -> bool:
+    """On a GPU the authors' model uses a Triton layer norm (``triton_ln: parameter_free``), which
+    fails without a C compiler (our TabPFN container has none). Their module has a PyTorch fallback
+    for a missing Triton (``HAS_TRITON = False``: plain ``nn.LayerNorm`` without affine parameters,
+    the same computation); switch to it in that case. Call with the authors' code importable.
+
+    Returns:
+        Whether the fallback was switched on.
+    """
+    if c_compiler_available():
+        return False
+    import model.parameter_free_layer_norm as layer_norm  # the authors' module (Do-PFN/model/)
+
+    layer_norm.HAS_TRITON = False
+    return True
 
 
 @contextlib.contextmanager
@@ -83,6 +106,8 @@ class AuthorsDoPFN(BaseEstimator):
 
                 self.model_ = DoPFNRegressor()
                 self.model_.device = self.device  # its __init__ takes no arguments
+                if self.device != "cpu":
+                    use_pytorch_layer_norm_without_compiler()
             self.model_.fit(X_ob.astype(np.float32), y_ob.astype(np.float32))
         self.n_features_in_ = X_ob.shape[1]
         return self

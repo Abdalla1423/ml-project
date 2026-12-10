@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+import torch
 from sklearn.exceptions import NotFittedError
 
 from dopfn.baselines import GroupMeanDifference, ObservationalRegression
@@ -112,3 +113,17 @@ def test_authors_do_pfn_reference() -> None:  # req ms2 R2; needs the authors' w
     np.testing.assert_array_equal(X_query, X[100:])  # the authors' predict_cate mutates; ours must not
     assert cate.shape == outcome.shape == (50,) and np.isfinite(cate).all()
     assert np.mean((outcome - y[100:]) ** 2) < np.var(y[100:])
+
+
+def test_authors_layer_norm_falls_back_without_a_c_compiler(monkeypatch: pytest.MonkeyPatch) -> None:  # R2, cost
+    from dopfn.baselines import reference
+
+    monkeypatch.syspath_prepend(str(reference.DO_PFN_CODE))
+    layer_norm = pytest.importorskip("model.parameter_free_layer_norm")
+    monkeypatch.setattr(layer_norm, "HAS_TRITON", True)
+    monkeypatch.setattr(reference.shutil, "which", lambda name: None)
+    monkeypatch.delenv("CC", raising=False)
+    assert reference.use_pytorch_layer_norm_without_compiler() and layer_norm.HAS_TRITON is False
+    x = torch.randn(3, 8)
+    torch.testing.assert_close(layer_norm.ParameterFreeLayerNormTriton(8)(x),
+                               torch.nn.functional.layer_norm(x, (8,)))
