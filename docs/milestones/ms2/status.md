@@ -73,7 +73,13 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
   fallback returned float32; it now casts back to the input dtype like their Triton path
   (`docs/third-party.md`), timing rerun as 5448929. The full test suite in the TabPFN container
   ran past the 15-min test partition; `hydra.sh test` now takes `--long` (2h) and pytest arguments.
-  For the final full run (S2) use `bash cluster/hydra.sh test --tabpfn --long`.
+  For the final full run (S2) use `bash cluster/hydra.sh test --tabpfn --long`. Timing of the
+  authors' model now done (35 s for 100 datasets on the A100); `test_baselines.py` passes in the
+  TabPFN container (13 tests).
+  The baselines on the authors' prior test set failed: 1 of 256 datasets (index 40) has an
+  all-treated context of 18 rows, which S/T-learner and group means cannot fit. Such a dataset now
+  gets no estimate (NaN, `experiment.apply`); paired comparisons leave it out (n = 255 there), the
+  test set and the Do-PFN results stay as they are. Rerun as 5449076.
 
 - 2026-12-10 (B): Paper-recipe timing: 0.18 s/step on an A100, about 13.5 h per run; Do and Dont
   queued. `make_ms2_report.py` follows the analysis plan: several result folders, ratio with 95%
