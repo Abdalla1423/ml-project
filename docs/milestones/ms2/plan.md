@@ -78,8 +78,9 @@ Background: `docs/paper-notes.md`, section "The authors' prior vs. ours"; decisi
    outcome. Tests: Dont-PFN query treatment = factual treatment, Do-PFN query treatment = `t_in`;
    `y_in_ob` equals $y_1$ where the factual treatment is 1 and $y_0$ where it is 0; covariates
    identical for both models (I6).
-2. **The authors' prior as a second prior source** (D14 option b): `Do-PFN/priors/doscm.py` with its
-   two bugs fixed (marked `MODIFIED (dopfn replication)`, listed in `docs/third-party.md`), one SCM
+2. **The authors' prior as a second prior source** (D14 option b): the steps of
+   `Do-PFN/priors/doscm.py` (`get_batch`) with the authors' unchanged building blocks (done:
+   `dopfn.data.authors_prior`; `get_batch` itself does not run as released), one SCM
    per dataset, explicit seeds for numpy / random / torch per dataset, gaps closed as in the paper
    notes (threshold rule `extreme`, Gaussian noise, $0.3 \cdot \mathrm{Beta}(1,5)$, factual query
    covariates). Query rows are fresh units; both potential outcomes for the CATE; factual treatment

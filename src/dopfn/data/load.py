@@ -1,6 +1,7 @@
 """Data loading entry point required by the ms1 sheet."""
 
 from collections.abc import Callable, Iterator
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +14,15 @@ from dopfn.data.case_studies import (
     split_case_study,
 )
 from dopfn.data.dataset import CausalDataset
-from dopfn.data.prior import PriorConfig, derive_seed, iter_prior_samples, load_prior_config
+from dopfn.data.authors_prior import AuthorsPriorConfig
+from dopfn.data.prior import derive_seed
+from dopfn.data.prior_source import AnyPriorConfig, load_any_prior_config, make_prior_sampler
 
 # Case-study names accepted by ``load_data(dataset=...)``, as in the Do-PFN repo
 # (see dopfn.data.case_studies.CASE_STUDY_DIRECTORIES).
 CASE_STUDIES: tuple[str, ...] = tuple(CASE_STUDY_DIRECTORIES)
+# Synthetic priors: ours (``dopfn.data.prior``) and the authors' (``dopfn.data.authors_prior``, D14).
+PRIORS: tuple[str, ...] = ("prior", "prior_authors")
 
 
 def load_data(
@@ -27,7 +32,7 @@ def load_data(
     n_test: int | None = None,
     seed: int = 0,
     n_datasets: int | None = None,
-    config: PriorConfig | str | Path | None = None,
+    config: AnyPriorConfig | str | Path | None = None,
     data_root: str | Path | None = None,
 ) -> Iterator[Any]:
     """Return a lazy iterator of datasets. One item is one whole dataset.
@@ -36,7 +41,8 @@ def load_data(
 
     Args:
         dataset: ``'prior'`` samples a fresh SCM per item, with observational data and
-            interventional query points from the same SCM. Any name in ``CASE_STUDIES`` reads the
+            interventional query points from the same SCM (our prior, or the one ``config``
+            selects). ``'prior_authors'``: the same with the authors' prior (decision D14). Any name in ``CASE_STUDIES`` reads the
             converted case study from disk (see ``dopfn.data.case_studies``).
         transformation: Applied to every dataset before it is yielded.
         n_train: Observational rows per dataset (``None``: sampled for the prior, 80 % of the
@@ -46,8 +52,8 @@ def load_data(
             seed of the random context/query split.
         n_datasets: Maximum number of datasets (``None``: infinite for the prior, all files for a
             case study).
-        config: Prior config, or a path to a YAML like ``configs/data/prior.yaml``. Ignored for
-            case studies.
+        config: Prior config of either source, or a path to a YAML like
+            ``configs/data/prior.yaml`` / ``prior_authors.yaml``. Ignored for case studies.
         data_root: Root of the converted case studies (default ``$DOPFN_CASE_STUDY_ROOT`` or
             ``/home/space/datasets/dopfn_case_studies``). Ignored for the prior.
 
@@ -65,20 +71,24 @@ def load_data(
     if seed < 0:
         raise ValueError(f"seed must be non-negative, got {seed}")
 
-    if dataset == "prior":
+    if dataset in PRIORS:
         if isinstance(config, (str, Path)):
-            config = load_prior_config(config)
+            config = load_any_prior_config(config)
+        if dataset == "prior_authors":
+            config = config if config is not None else AuthorsPriorConfig()
+            if not isinstance(config, AuthorsPriorConfig):
+                raise ValueError("dataset='prior_authors' needs an authors' prior config (or None).")
+        sampler = make_prior_sampler(config)
+        indices = count() if n_datasets is None else range(n_datasets)
+        # Dataset i uses seed derive_seed(seed, i), as iter_prior_samples.
         samples: Iterator[CausalDataset] = (
-            s.data
-            for s in iter_prior_samples(
-                seed=seed, config=config, n_train=n_train, n_test=n_test, n_datasets=n_datasets
-            )
+            sampler.sample(derive_seed(seed, i), n_train=n_train, n_test=n_test).data for i in indices
         )
     elif dataset in CASE_STUDIES:
         files = get_case_study_files(dataset, data_root)[:n_datasets]
         samples = _iter_case_study(files, seed=seed, n_train=n_train, n_test=n_test)
     else:
-        raise ValueError(f"Unknown dataset {dataset!r}. Choose 'prior' or one of {CASE_STUDIES}.")
+        raise ValueError(f"Unknown dataset {dataset!r}. Choose one of {PRIORS + CASE_STUDIES}.")
 
     return _apply(samples, transformation)
 

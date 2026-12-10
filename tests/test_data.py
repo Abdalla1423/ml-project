@@ -35,6 +35,8 @@ from dopfn.data.graph_extension import (
 )
 from dopfn.data.intervention import propagate, sample_exogenous
 from dopfn.data.prior import PriorSampler, derive_seed, iter_prior_samples
+from dopfn.data.authors_prior import AuthorsPriorConfig, AuthorsPriorSampler
+from dopfn.data.prior_source import load_any_prior_config
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SMALL = {"n_train": 40, "n_test": 30}
@@ -448,3 +450,87 @@ def test_validate_rejects_bad_datasets() -> None:
         good._replace(y_in=good.y_in[:-1]).validate()
     with pytest.raises(ValueError):
         good._replace(cate=good.cate.double()).validate()
+
+
+# --- D14: the authors' prior (dopfn.data.authors_prior) ---------------------------------------------
+
+
+def test_authors_prior_valid_reproducible_and_distinct() -> None:
+    a = list(load_data("prior_authors", seed=0, n_datasets=5, **SMALL))
+    for d in a:
+        d.validate()
+        assert (d.n_train, d.n_test) == (40, 30)
+    again = [_digest(d) for d in load_data("prior_authors", seed=0, n_datasets=5, **SMALL)]
+    other = [_digest(d) for d in load_data("prior_authors", seed=1, n_datasets=5, **SMALL)]
+    assert [_digest(d) for d in a] == again
+    assert len(set(again)) == 5 and not set(again) & set(other)
+
+
+def test_authors_prior_leaves_global_random_state_untouched() -> None:
+    """Training draws from the global generators; sampling a dataset must not move them."""
+    import random
+
+    import numpy as np
+
+    np.random.seed(3), random.seed(3), torch.manual_seed(3)
+    before = (np.random.get_state()[1].copy(), random.getstate(), torch.get_rng_state())
+    AuthorsPriorSampler().sample(11, **SMALL)
+    assert (before[0] == np.random.get_state()[1]).all() and before[1] == random.getstate()
+    assert torch.equal(before[2], torch.get_rng_state())
+
+
+def test_authors_prior_potential_outcomes_are_consistent() -> None:
+    """y_in, y_in_ob and cate are the two potential outcomes of the same units (same noise)."""
+    for data in load_data("prior_authors", seed=4, n_datasets=10, **SMALL):
+        t_in, t_ob = data.X_in[:, 0], data.t_in_ob
+        y1 = torch.where(t_in == 1, data.y_in, data.y_in + data.cate)
+        y0 = y1 - data.cate
+        torch.testing.assert_close(data.y_in_ob, torch.where(t_ob == 1, y1, y0), atol=1e-5, rtol=1e-5)
+        same = t_in == t_ob  # no intervention effect where the intervention equals the factual value
+        torch.testing.assert_close(data.y_in[same], data.y_in_ob[same], atol=1e-5, rtol=1e-5)
+
+
+def test_authors_prior_graph_follows_doscm() -> None:
+    """Treatment has a child, outcome is its descendant, covariates are other nodes (doscm.py)."""
+    sampler = AuthorsPriorSampler()
+    for seed in range(20):
+        sample = sampler.sample(seed, **SMALL)
+        graph, t, covariates = sample.graph, sample.input_vars[0], sample.input_vars[1:]
+        y = sample.scm.y_key
+        assert nx.is_directed_acyclic_graph(graph)
+        if graph.number_of_edges():
+            assert y in nx.descendants(graph, t)
+        assert t not in covariates and y not in covariates and len(set(covariates)) == len(covariates)
+        assert 1 <= len(covariates) <= 6 and sample.data.n_features == len(covariates) + 1
+
+
+def test_authors_prior_independent_of_python_hash_seed() -> None:  # req D6
+    code = (
+        "import hashlib\n"
+        "from dopfn.data import load_data\n"
+        "h = hashlib.sha256()\n"
+        "for d in load_data('prior_authors', seed=0, n_datasets=5, n_train=20, n_test=5):\n"
+        "    for t in d: h.update(t.numpy().tobytes())\n"
+        "print(h.hexdigest())\n"
+    )
+    digests = set()
+    for hash_seed in ("1", "2"):
+        env = {**os.environ, "PYTHONHASHSEED": hash_seed, "PYTHONPATH": os.pathsep.join(sys.path)}
+        out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+        digests.add(out.stdout.strip())
+    assert len(digests) == 1
+
+
+def test_authors_prior_config_and_dispatch() -> None:
+    path = REPO_ROOT / "configs/data/prior_authors.yaml"
+    config = load_any_prior_config(path)
+    assert config == AuthorsPriorConfig()  # the YAML equals the defaults
+    assert isinstance(load_any_prior_config(REPO_ROOT / "configs/data/prior.yaml"), PriorConfig)
+    via_path = [_digest(d) for d in load_data("prior", config=path, n_datasets=2, **SMALL)]
+    assert via_path == [_digest(d) for d in load_data("prior_authors", n_datasets=2, **SMALL)]
+    with pytest.raises(ValueError):
+        load_data("prior_authors", config=PriorConfig())
+    with pytest.raises(ValueError):
+        AuthorsPriorConfig.from_dict({"num_feature": [1, 6]})
+    with pytest.raises(ValueError):
+        AuthorsPriorConfig(binary_strategy="median")

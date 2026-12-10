@@ -1,0 +1,21 @@
+# The authors' Do-PFN prior (decision D14): dopfn.data.authors_prior follows Do-PFN/priors/doscm.py
+# with the authors' SCM generator, structural equations and treatment binarization. Values from the
+# config stored in their checkpoint (Do-PFN/artifacts/*.cpkt) and the paper (Appendix C, D.1, E.3);
+# where the code leaves a gap, the choice and its reason are in docs/paper-notes.md ("The authors'
+# prior vs. ours"). Loaded by dopfn.data.prior_source.load_any_prior_config.
+source: authors
+seed: 0
+
+num_features: [1, 6]        # covariates per dataset (checkpoint: num_features_sampler 1-6)
+num_unobserved: [0, 4]      # hidden nodes, round(U(0, 4)) (checkpoint: uniform_int 0-4)
+exo_std: [1.0, 3.0]         # std of the root nodes, U(1, 3) (paper D.1, checkpoint)
+noise_scale: 0.3            # additive noise std = 0.3 * Beta(1, 5) (paper D.1)
+noise_beta: [1.0, 5.0]
+binary_strategy: extreme    # random threshold between min and max, random level on each side
+
+# Paper, Algorithm 1: n_train ~ U{m_min, ..., m_max - min_test}, n_test = m_max - n_train.
+# Training configs override the sizes (train.n_train_min/max, n_test).
+m_min: 10
+m_max: 2200
+min_test: 10
+max_attempts: 100

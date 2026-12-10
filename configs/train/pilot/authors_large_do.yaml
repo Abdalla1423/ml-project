@@ -1,10 +1,9 @@
-# ms2 pilot (4000 steps, otherwise configs/train/do_pfn.yaml): conf_large_do. Model size of the authors'
-# Do-PFN checkpoint (Do-PFN/artifacts/*.cpkt: emsize 192, nlayers 12, nhead 6, nhid_factor 4,
-# num_buckets 100; 7.34M parameters, ours 7.35M). Submitted with
-# hydra.sh train --name <group>/<method>-s0; evaluated with configs/eval/pilot_*.yaml.
+# ms2 pilot (plan.md, step 2): 4000 steps, otherwise configs/train/do_pfn.yaml. authors_large_do:
+# prior_authors.yaml, interventional target, the authors' model size (checkpoint: emsize 192, 12 layers, 6 heads, d_ff 768, 100 bins; 7.35M).
+# Submitted with hydra.sh train --name <group>/<method>-s0; evaluated with configs/eval/pilot_*.yaml.
 seed: 0
 device: auto
-data: configs/data/prior_confounded.yaml   # prior config
+data: configs/data/prior_authors.yaml   # prior config
 
 model:
   n_bins: 100
@@ -33,4 +32,4 @@ train:
   checkpoint_every: 500
   num_workers: 6
   max_minutes: null
-  out_dir: outputs/train/conf_large_do
+  out_dir: outputs/train/authors_large_do

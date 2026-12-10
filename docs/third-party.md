@@ -45,3 +45,12 @@ Every change is marked with `MODIFIED (dopfn replication)` in the code, or liste
   authors' `DoPFNRegressor`).
 
 Our own extensions (treatment node, do(t), ground-truth CATE) are in `src/dopfn/data/`, not here.
+
+## Used without changes
+
+- `Do-PFN/priors/playground_scm/` (`SCMGenerator`, `MakeStructuralEquations`,
+  `make_additive_noise_gaussian`, `StructuralCausalModel`): imported by `dopfn.data.authors_prior`,
+  our second prior source (decision D14). `Do-PFN/priors/doscm.py` itself is not called: its
+  `get_batch` does not run as released (see `docs/paper-notes.md`, "The authors' prior vs. ours"),
+  so `dopfn.data.authors_prior` repeats its steps with these building blocks and lists every
+  difference in its module docstring.

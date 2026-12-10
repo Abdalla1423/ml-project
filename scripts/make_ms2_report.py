@@ -42,7 +42,7 @@ CASES = ("observed_confounder", "observed_mediator", "confounder_mediator", "bac
          "frontdoor_criterion", "common_effect", "unobserved_confounder")
 # From the graphs stored in the authors' data (decision D13): only Unobserved Confounder hides a confounder.
 HIDDEN_CONFOUNDER = ("unobserved_confounder",)
-TITLES = {"prior": "Prior (held out)", "observed_confounder": "Observed Confounder",
+TITLES = {"prior": "Prior (held out)", "prior_authors": "Authors' prior (held out)", "observed_confounder": "Observed Confounder",
           "observed_mediator": "Observed Mediator", "confounder_mediator": "Confounder + Mediator",
           "unobserved_confounder": "Unobserved Confounder", "backdoor_criterion": "Back-Door",
           "frontdoor_criterion": "Front-Door", "common_effect": "Common Effect"}
@@ -389,7 +389,7 @@ def main() -> None:
     scores = load_scores(args.eval_dir)
     per_dataset = seed_mean(scores)
     available = set(scores.dataset)
-    datasets = [d for d in ("prior", *CASES) if d in available]
+    datasets = [d for d in ("prior", "prior_authors", *CASES) if d in available]
     cases = [d for d in CASES if d in available]
     trained = runs(args.train_dir)
 

@@ -136,3 +136,13 @@ def test_loss_decreases_on_a_fixed_batch() -> None:  # req M6/M7: the model can 
         optimizer.step()
         losses.append(loss.item())
     assert losses[-1] < losses[0] - 0.5
+
+
+def test_training_runs_on_the_authors_prior(tmp_path: Path) -> None:  # decision D14
+    from dopfn.data.authors_prior import AuthorsPriorConfig
+
+    train(Model(**MODEL), _config(tmp_path, prior=AuthorsPriorConfig()))
+    state = torch.load(tmp_path / "checkpoint_latest.pt", map_location="cpu", weights_only=True)
+    assert state["train_config"]["prior"]["source"] == "authors"
+    _, config = load_train_config(REPO_ROOT / "configs/train/pilot/authors_do.yaml")
+    assert isinstance(config.prior, AuthorsPriorConfig)

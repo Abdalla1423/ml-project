@@ -1,8 +1,9 @@
-# ms2 pilot (4000 steps, otherwise configs/train/do_pfn.yaml): conf_dont. Submitted with
-# hydra.sh train --name <group>/<method>-s0; evaluated with configs/eval/pilot_*.yaml.
+# ms2 pilot (plan.md, step 2): 4000 steps, otherwise configs/train/do_pfn.yaml. base_dont:
+# prior.yaml, observational target, 1.1M parameters.
+# Submitted with hydra.sh train --name <group>/<method>-s0; evaluated with configs/eval/pilot_*.yaml.
 seed: 0
 device: auto
-data: configs/data/prior_confounded.yaml   # prior config
+data: configs/data/prior.yaml   # prior config
 
 model:
   n_bins: 1000
@@ -31,4 +32,4 @@ train:
   checkpoint_every: 500
   num_workers: 6
   max_minutes: null
-  out_dir: outputs/train/conf_dont
+  out_dir: outputs/train/base_dont

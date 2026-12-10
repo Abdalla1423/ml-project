@@ -164,7 +164,7 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
 - **Affected modules:** evaluation, report
 
 ### D14: Training prior for the ms2 runs
-- **Status:** OPEN
+- **Status:** AGREED (implementation); the choice of prior follows the pilot (`ms2/plan.md`)
 - **Date:** 2026-12-10
 - **Question:** Train Do-PFN / Dont-PFN on our ms1 prior (`dopfn.data.prior`, built on
   Do-PFN-prior) or on the authors' prior (`Do-PFN/priors/doscm.py`)?
@@ -176,9 +176,12 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
   with its two bugs fixed and the gaps closed as listed in the paper notes (one SCM per dataset,
   explicit seeds, both potential outcomes for the CATE); (c) rebuild the authors' process inside
   `dopfn.data`.
-- **Proposal:** decide by a 4000-step pilot {our prior, authors' prior} x {1.1M, 7.35M parameters}
-  plus Dont-PFN on the authors' prior, evaluated on the ms2 test data. Implementation (b) unless
-  the code turns out to be unusable.
+- **Decision (2026-12-10, Abdalla):** implement the authors' prior from their code and choose by a
+  4000-step pilot {our prior, authors' prior} x {1.1M, 7.35M parameters} plus Dont-PFN on both,
+  with the decision rules of `ms2/plan.md`. Implemented as `dopfn.data.authors_prior`: it repeats
+  the steps of `doscm.get_batch` with the authors' unchanged building blocks
+  (`Do-PFN/priors/playground_scm/`), because `get_batch` does not run as released; selected by
+  `source: authors` in a prior config (`configs/data/prior_authors.yaml`).
 - **Affected modules:** data, training, report (Methodology: where and why we differ from the paper)
 
 ## Agreed decisions

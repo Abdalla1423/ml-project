@@ -20,7 +20,9 @@ from torch.utils.data import DataLoader, IterableDataset, get_worker_info
 
 from dopfn.common.config import load_yaml
 from dopfn.common.seed import set_seed
-from dopfn.data.prior import PriorConfig, PriorSampler, derive_seed, load_prior_config
+from dopfn.data.authors_prior import AuthorsPriorSampler
+from dopfn.data.prior import PriorConfig, PriorSampler, derive_seed
+from dopfn.data.prior_source import AnyPriorConfig, load_any_prior_config, make_prior_sampler, prior_source
 from dopfn.model.adapter import ModelBatch, Target, to_model_batch
 from dopfn.model.bar_distribution import make_borders
 from dopfn.model.loss import nll_loss
@@ -87,7 +89,7 @@ class TrainConfig:
     out_dir: str = "outputs/train"
     seed: int = 0
     device: str = "auto"
-    prior: PriorConfig = field(default_factory=PriorConfig)
+    prior: AnyPriorConfig = field(default_factory=PriorConfig)
 
     def __post_init__(self) -> None:
         if not 1 <= self.n_train_min <= self.n_train_max:
@@ -118,7 +120,7 @@ def load_train_config(path: str | Path, **overrides: Any) -> tuple[ModelConfig, 
         if key in raw:
             train_kwargs[key] = raw[key]
     if raw.get("data"):
-        train_kwargs["prior"] = load_prior_config(raw["data"])
+        train_kwargs["prior"] = load_any_prior_config(raw["data"])
     train_kwargs.update({k: v for k, v in overrides.items() if v is not None})
     return ModelConfig(**(raw.get("model") or {})), TrainConfig(**train_kwargs)
 
@@ -135,7 +137,7 @@ def resolve_device(device: str) -> torch.device:
 
 
 def sample_batch(
-    sampler: PriorSampler, seed: int, step: int, config: TrainConfig
+    sampler: PriorSampler | AuthorsPriorSampler, seed: int, step: int, config: TrainConfig
 ) -> ModelBatch:
     """The training batch of ``step`` (CPU), fully determined by ``(seed, step)``."""
     generator = torch.Generator().manual_seed(derive_seed(seed, step))
@@ -157,7 +159,7 @@ class PriorBatches(IterableDataset):
     def __iter__(self) -> Iterator[tuple[int, ModelBatch]]:
         info = get_worker_info()
         worker, n_workers = (0, 1) if info is None else (info.id, info.num_workers)
-        sampler = PriorSampler(self.config.prior)
+        sampler = make_prior_sampler(self.config.prior)
         # DataLoader reads workers round-robin, so step order is preserved.
         for step in range(self.start + worker, self.stop, n_workers):
             yield step, sample_batch(sampler, self.config.seed, step, self.config)
@@ -165,7 +167,7 @@ class PriorBatches(IterableDataset):
 
 def validation_batches(config: TrainConfig) -> list[ModelBatch]:
     """Fixed validation set from its own seed stream; one row count per batch."""
-    sampler = PriorSampler(config.prior)
+    sampler = make_prior_sampler(config.prior)
     batches = []
     n_batches = math.ceil(config.n_val_datasets / config.val_batch_size)
     for k in range(n_batches):
@@ -182,7 +184,7 @@ def validation_batches(config: TrainConfig) -> list[ModelBatch]:
 
 def compute_borders(config: TrainConfig, n_bins: int) -> torch.Tensor:
     """Bin borders from normalized targets of prior datasets (own seed stream)."""
-    sampler = PriorSampler(config.prior)
+    sampler = make_prior_sampler(config.prior)
     targets = []
     for i in range(config.n_border_datasets):
         size_gen = torch.Generator().manual_seed(derive_seed(BORDER_STREAM, i))
@@ -252,7 +254,8 @@ def _lr_factor(step: int, config: TrainConfig) -> float:
 def _config_dict(config: TrainConfig) -> dict[str, Any]:
     """Checkpoint-safe (primitive) view of a ``TrainConfig``, including the prior config."""
     d = asdict(config)
-    d["prior"]["treated_fraction"] = list(d["prior"]["treated_fraction"])
+    d["prior"] = {k: list(v) if isinstance(v, tuple) else v for k, v in d["prior"].items()}
+    d["prior"]["source"] = prior_source(config.prior)
     return d
 
 

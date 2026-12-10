@@ -212,7 +212,7 @@ drastically", Figure 4). The paper also names the number of pre-training dataset
 **The `confounder_prob` pilot** (raises confounded datasets to 65%) only addresses one row of the
 table; the weak assignment and the mechanism and noise mismatch remain.
 
-### Gaps in the authors' code and how we would close them
+### Gaps in the authors' code and how we close them (`dopfn.data.authors_prior`)
 
 | Gap | Proposed choice | Reason |
 |---|---|---|

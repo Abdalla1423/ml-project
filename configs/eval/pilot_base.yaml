@@ -1,10 +1,12 @@
-# ms2 pilot (base): the 4000-step pilot runs in outputs/train/pilot-base/ on the same test data as ms2.yaml.
-# Cluster: bash cluster/hydra.sh evaluate-ms2 --config configs/eval/pilot_base.yaml
-datasets: [prior, observed_confounder, observed_mediator, confounder_mediator, unobserved_confounder,
-           backdoor_criterion, frontdoor_criterion, common_effect]
+# ms2 pilot (our prior, 1.1M): the 4000-step runs in outputs/train/pilot-base/, on the ms2 test data plus the held-out
+# test set of the authors' prior (plan.md, step 2). Cluster:
+#   bash cluster/hydra.sh evaluate-ms2 --config configs/eval/pilot_base.yaml
+datasets: [prior, prior_authors, observed_confounder, observed_mediator, confounder_mediator,
+           unobserved_confounder, backdoor_criterion, frontdoor_criterion, common_effect]
 n_prior_datasets: 256
 n_case_study_datasets: null
 methods:
   do-pfn: [0]
+  dont-pfn: [0]
 checkpoint_dir: outputs/train/pilot-base
 out_dir: outputs/eval/pilot-base

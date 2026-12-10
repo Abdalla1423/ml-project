@@ -58,9 +58,10 @@ def checkpoint_path(method: str, seed: int = 0, checkpoint_dir: str | Path = DEF
 def test_datasets(
     dataset: str = "observed_confounder", n_datasets: int | None = None, data_root: str | Path | None = None
 ) -> Iterator[CausalDataset]:
-    """The test data of ``dataset``: all datasets of a case study, or the held-out prior test set."""
-    if dataset == "prior":
-        return load_data("prior", seed=PRIOR_TEST_SEED, n_datasets=n_datasets or N_PRIOR_TEST_DATASETS)
+    """The test data of ``dataset``: all datasets of a case study, or a held-out prior test set
+    (``'prior'``: ours, ``'prior_authors'``: the authors' prior, D14)."""
+    if dataset in ("prior", "prior_authors"):
+        return load_data(dataset, seed=PRIOR_TEST_SEED, n_datasets=n_datasets or N_PRIOR_TEST_DATASETS)
     return load_data(dataset, n_datasets=n_datasets, data_root=data_root)
 
 
@@ -126,7 +127,8 @@ def train_apply(
 
     Args:
         method: One of ``METHODS`` (see the module docstring).
-        dataset: ``'prior'`` (held-out prior test set) or a case-study name (``dopfn.data.CASE_STUDIES``).
+        dataset: ``'prior'`` / ``'prior_authors'`` (held-out test set of our / the authors' prior) or a
+            case-study name (``dopfn.data.CASE_STUDIES``).
         seed: Training seed of ``do-pfn`` / ``dont-pfn``; random state of TabPFN for the learners.
         checkpoint: Explicit checkpoint for ``do-pfn`` / ``dont-pfn`` (must exist).
         checkpoint_dir: Folder with one run folder ``<method>-s<seed>`` per trained model.
