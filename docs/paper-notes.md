@@ -59,6 +59,25 @@ to confirm this choice (see `docs/decisions.md`, D5).
   Do-PFN v1 trained 48h on one RTX 2080, v1.1 96h.
 - CATE is the mean of the predicted distribution under $do(1)$ minus the mean under $do(0)$.
 
+### The authors' checkpoint (read from `Do-PFN/artifacts/model_submitit_*.cpkt`, `config`)
+
+The released Do-PFN weights state their training setup; use these, not guesses, when we justify
+our hyperparameters.
+
+| Setting | Authors | Ours (ms1/ms2 main runs) |
+|---|---|---|
+| Parameters | 7.34M | 1.09M |
+| d_model / layers / heads / d_ff | 192 / 12 / 6 / 768 | 128 / 4 / 4 / 256 |
+| Output bins | 100 | 1000 |
+| Steps | 2048 epochs x 128 = 262144 (continued from an earlier checkpoint) | 30000 |
+| Batch size (datasets per step) | 4 | 16 |
+| Rows per dataset | 2200 | 250-1200 (50-1000 observational + 200 query) |
+| Peak learning rate / warmup | 8.5e-5 / 256 epochs = 32768 steps | 3e-4 / 1000 steps |
+| Dropout / mixed precision | 0 / yes | 0 / no |
+
+Datasets seen: authors about 1.05M, ours 0.48M (and smaller ones). Our model reproduces their
+size exactly with d_model 192, 12 layers, 6 heads, d_ff 768, 100 bins (7.35M).
+
 ## Evaluation in the paper
 
 - Six synthetic case studies: Observed Confounder, Observed Mediator, Confounder + Mediator,

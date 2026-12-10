@@ -11,7 +11,8 @@ Reference requirement IDs from `requirements.md` (e.g. I1, R3).
   New prior option `treatment.confounder_prob` (default 0 = graphs unchanged, tested): at 0.8, 62%
   of datasets have a confounder (`configs/data/prior_confounded.yaml`). Pilot, 4000 steps each
   (`configs/train/pilot/`): Do-PFN old prior; Do-PFN and Dont-PFN new prior; Do-PFN new prior with
-  7.0M parameters (d_model 256, 8 layers; paper 7.3M, ours 1.1M). Evaluated with
+  the authors' model size (d_model 192, 12 layers, 6 heads, d_ff 768, 100 bins: 7.35M parameters
+  vs. 7.34M in their checkpoint; ours 1.1M; see `docs/paper-notes.md`). Evaluated with
   `configs/eval/pilot_*.yaml` on the ms2 test data. The follow-up jobs of the main runs (s0
   continuation, s3, s4) are on hold until the pilot decides. Next: compare, then decide on prior,
   size, steps and retraining.
