@@ -5,6 +5,14 @@ Reference requirement IDs from `requirements.md` (e.g. I1, R3).
 
 ## Log
 
+- 2026-12-10 (B): Dont-PFN set up (I6). `configs/train/do_pfn.yaml` and `dont_pfn.yaml` are the
+  ms1 default config (30000 steps) and differ only in `train.target` and `out_dir`, checked by
+  `test_ms2_configs_differ_only_in_target`. With the same seed both models see exactly the same prior
+  datasets (`test_dont_pfn_sees_the_same_data_as_do_pfn`), so per-seed comparisons are paired.
+  `cluster/hydra.sh train --seed N` for several seeds; resuming a run with another seed or target
+  is refused (`test_resume_refuses_other_seed_or_target`). Next: S- and T-learner, `DoPFNRegressor`
+  wrapper.
+
 - 2026-12-10 (B): ms2 set up: sheet copied in, `requirements.md` written from the sheet plus the
   ms1 feedback (L1–L3), team split proposed in `plan.md` (B all code, A and C the report),
   decisions D10–D12 opened, `docs/paper-notes.md` extended with the parts of the paper ms2 needs.

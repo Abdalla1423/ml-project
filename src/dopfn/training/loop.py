@@ -332,6 +332,20 @@ def plot_loss_curve(out_dir: str | Path) -> Path:
     return path
 
 
+# Fields that define a run: continuing it with other values would silently mix two runs.
+RUN_DEFINING_FIELDS = ("seed", "target")
+
+
+def _check_resume_config(stored: dict[str, Any] | None, config: TrainConfig) -> None:
+    """Refuse to resume a run whose seed or target differs from the current config."""
+    if stored is None:
+        return
+    changed = {k: (stored[k], getattr(config, k)) for k in RUN_DEFINING_FIELDS if stored.get(k) != getattr(config, k)}
+    if changed:
+        details = ", ".join(f"{k}: checkpoint {old!r}, config {new!r}" for k, (old, new) in changed.items())
+        raise ValueError(f"Cannot resume {config.out_dir} with a different run definition ({details}).")
+
+
 def train(model: Model, config: TrainConfig, resume: bool = False) -> dict[str, list[float]]:
     """Pre-train ``model`` on prior data.
 
@@ -358,6 +372,7 @@ def train(model: Model, config: TrainConfig, resume: bool = False) -> dict[str, 
     latest = out_dir / CHECKPOINT_LATEST
     if resume and latest.exists():
         state = torch.load(latest, map_location="cpu", weights_only=True)
+        _check_resume_config(state.get("train_config"), config)
         model.load_state_dict(state["model"])
         model.to(device)
         optimizer.load_state_dict(state["optimizer"])

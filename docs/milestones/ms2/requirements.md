@@ -46,6 +46,9 @@ return format: decision D10.
   differs (interventional vs. observational outcomes of the query rows, `train.target`). Accept: a
   test loads both training configs and checks they differ only in `target` (and the run name); the
   stored checkpoints carry their config.
+  Proof so far: `configs/train/do_pfn.yaml`, `dont_pfn.yaml`; `test_ms2_configs_differ_only_in_target`,
+  `test_dont_pfn_sees_the_same_data_as_do_pfn`; checkpoints store `train_config`. Tick once the
+  cluster runs use these configs.
 - [ ] **I7. Runs on the cluster, no notebooks.** Accept: `train_apply` and the ms2 evaluation run on
   Hydra, noted in `status.md`; `git ls-files '*.ipynb'` is empty.
 

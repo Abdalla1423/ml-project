@@ -45,6 +45,10 @@ until the job is finished before starting the next step.
 - **A second run next to the first:** `bash cluster/hydra.sh train --name run2` starts a separate
   run with its own folder `outputs/train/run2`, so it never touches the first run's checkpoints. To
   continue it later, use the same `--name`. Without `--name` the run is `outputs/train/default`.
+- **ms2: Do-PFN and Dont-PFN with several seeds.** One run per model and seed, each with its own
+  name, e.g. `bash cluster/hydra.sh train --name dont-pfn-s1 --seed 1 configs/train/dont_pfn.yaml`
+  (same for `do-pfn-sN` with `configs/train/do_pfn.yaml`). To continue a run, repeat the same
+  command: a run refuses to continue with a different `--seed` or config target.
 - **Evaluation** compares the trained model with the baselines on held-out prior data and on the
   case studies. For a named run: `bash cluster/hydra.sh evaluate --name run2`. Results:
   `outputs/eval/<name>/metrics.json` (all scores) and `case_study_metrics.png` (report figure).

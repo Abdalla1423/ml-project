@@ -1,4 +1,5 @@
-"""Tests for dopfn.training (owner: B). Requirement IDs refer to docs/milestones/ms1/requirements.md."""
+"""Tests for dopfn.training (owner: B). Requirement IDs refer to docs/milestones/ms1/requirements.md,
+or to ms2 where marked."""
 
 from dataclasses import replace
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 import pytest
 import torch
 
+from dopfn.common.config import load_yaml
 from dopfn.data.prior import PriorSampler, derive_seed
 from dopfn.model import Model, Regressor, nll_loss, normalize_y, to_model_batch
 from dopfn.training import TrainConfig, load_checkpoint, load_train_config, train
@@ -31,12 +33,31 @@ def test_train_config_defaults() -> None:
 
 
 def test_yaml_configs_load() -> None:
-    for name in ("default", "debug"):
+    for name in ("default", "debug", "do_pfn", "dont_pfn"):
         model_config, config = load_train_config(REPO_ROOT / "configs/train" / f"{name}.yaml")
         Model.from_config(model_config)
         assert config.steps > 0 and config.prior.m_max > 0
     _, config = load_train_config(REPO_ROOT / "configs/train/debug.yaml", steps=7, device=None)
     assert config.steps == 7 and config.device == "auto"
+
+
+def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
+    """Do-PFN and Dont-PFN: same architecture, prior and budget; only the training target differs."""
+    do, dont = (load_yaml(REPO_ROOT / "configs/train" / f"{name}.yaml") for name in ("do_pfn", "dont_pfn"))
+    assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
+    do["train"].pop("out_dir"), dont["train"].pop("out_dir")
+    assert do == dont
+
+
+def test_dont_pfn_sees_the_same_data_as_do_pfn() -> None:  # req ms2 I6
+    """With the same seed both models get identical inputs; only the target outcomes differ."""
+    do_config = _config(Path("unused"), target="interventional")
+    dont_config = replace(do_config, target="observational")
+    for step in range(3):
+        do, dont = (sample_batch(PriorSampler(), 0, step, c) for c in (do_config, dont_config))
+        assert torch.equal(torch.nan_to_num(do.X), torch.nan_to_num(dont.X))
+        assert torch.equal(do.y_ob, dont.y_ob) and do.n_ob == dont.n_ob
+    assert not torch.equal(do.y_target, dont.y_target)
 
 
 def test_batches_are_deterministic() -> None:  # req D6 (seeding)
@@ -83,6 +104,14 @@ def test_resume_continues_the_run(tmp_path: Path) -> None:
     assert resumed["step"] == [2, 4, 6]
     for a, b in zip(resumed["val"], full["val"], strict=True):
         assert a == pytest.approx(b, rel=1e-4)
+
+
+def test_resume_refuses_other_seed_or_target(tmp_path: Path) -> None:  # req ms2 R5 (seeds)
+    config = _config(tmp_path, steps=3)
+    train(Model(**MODEL), config)
+    for change in ({"seed": 1}, {"target": "observational"}):
+        with pytest.raises(ValueError, match="different run definition"):
+            train(Model(**MODEL), replace(config, steps=6, **change), resume=True)
 
 
 def test_loss_decreases_on_a_fixed_batch() -> None:  # req M6/M7: the model can fit

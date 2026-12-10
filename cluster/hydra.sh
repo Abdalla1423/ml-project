@@ -5,9 +5,10 @@
 #   bash cluster/hydra.sh test           # run pytest on a CPU node (max 15 min)
 #   bash cluster/hydra.sh data           # case studies -> /home/space/datasets/dopfn_case_studies
 #   bash cluster/hydra.sh smoke          # 10-minute training test on a GPU
-#   bash cluster/hydra.sh train [--long] [--name NAME] [--cpus N] [config]  # training (2 h job,
-#                                        # --long: 5 h); again = continue; --name = separate run
-#                                        # in outputs/train/NAME; --cpus = CPU cores (default 8)
+#   bash cluster/hydra.sh train [--long] [--name NAME] [--cpus N] [--seed N] [config]  # training
+#                                        # (2 h job, --long: 5 h); again = continue; --name = separate
+#                                        # run in outputs/train/NAME; --cpus = CPU cores (default 8);
+#                                        # --seed = override the config seed (data and init)
 #   bash cluster/hydra.sh evaluate [--name NAME]  # trained model vs. baselines -> outputs/eval/NAME
 #   bash cluster/hydra.sh status         # your jobs and the end of the newest log
 #
@@ -129,11 +130,13 @@ train)
     # --name NAME: a separate run with its own output folder outputs/train/NAME (default: default),
     # so it can run next to another one.
     # --cpus N: CPU cores to request (default 8).
+    # --seed N: override the config seed (ms2: several seeds per model, each with its own --name).
     partition=$GPU-2h
     minutes=105
     config=configs/train/default.yaml
     name=default
     cpus=8
+    seed_args=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
         --long) partition=$GPU-5h minutes=285 ;;
@@ -145,6 +148,11 @@ train)
         --cpus)
             cpus=${2:-}
             [[ "$cpus" =~ ^[1-9][0-9]*$ ]] || { echo "--cpus needs a number, e.g. --cpus 4" >&2; exit 1; }
+            shift
+            ;;
+        --seed)
+            [[ "${2:-}" =~ ^[0-9]+$ ]] || { echo "--seed needs a number, e.g. --seed 1" >&2; exit 1; }
+            seed_args="--seed $2"
             shift
             ;;
         -*) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -168,7 +176,7 @@ train)
 $header
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 apptainer exec --nv "$SIF" python scripts/train.py --config "$config" \\
-    --device cuda --resume --max-minutes $minutes --out-dir "$out_dir" --num-workers $workers
+    --device cuda --resume --max-minutes $minutes --out-dir "$out_dir" --num-workers $workers $seed_args
 echo "Results in $out_dir"
 EOF
     ;;
