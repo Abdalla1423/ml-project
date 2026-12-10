@@ -39,7 +39,8 @@ IDLE_MINUTES = 30
 BROKEN_NMSE = 0.5  # NMSE is normalized by the range of y: a median above 0.5 means unusable predictions
 SEED_OUTLIER = 3.0
 STABLE_MINUTES = 10  # an evaluation file unchanged this long is finished
-VAL_RISE = 0.05  # latest val NLL above the best by more than this (absolute)
+VAL_RISE = 0.05  # val NLL above the best by more than this (absolute) ...
+RISE_CHECKS = 3  # ... at this many validations in a row
 
 
 def sh(cmd: str) -> str:
@@ -125,11 +126,13 @@ def check_training(since_ts: float) -> list[str]:
         if any(not math.isfinite(v) for _, v in vals):
             out.append(f"ERROR training {run}: non-finite val NLL")
             continue
-        if len(vals) >= 2:
-            best = min(v for _, v in vals)
+        # Single validation points jump by up to ~0.05 on the heavy-tailed authors' prior and recover;
+        # only a rise that persists over RISE_CHECKS validations is a warning sign.
+        if len(vals) > RISE_CHECKS:
+            best = min(v for _, v in vals[:-RISE_CHECKS])
             step, last = vals[-1]
-            if last > best + VAL_RISE:
-                out.append(f"WARN training {run}: val NLL {last:.3f} at step {step}, best {best:.3f}")
+            if all(v > best + VAL_RISE for _, v in vals[-RISE_CHECKS:]):
+                out.append(f"WARN training {run}: val NLL {last:.3f} at step {step}, above the best {best:.3f} for {RISE_CHECKS} checks")
         done = (metrics.parent / "checkpoint_latest.pt").exists() and rows and any(
             "Results in outputs/train/" + str(run) in p.read_text(errors="ignore")
             for p in Path("logs").glob(f"train-{str(run).replace('/', '-')}-*.out"))
