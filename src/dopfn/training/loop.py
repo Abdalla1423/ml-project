@@ -52,7 +52,9 @@ class TrainConfig:
         grad_clip: Max gradient norm.
         n_train_min: Smallest number of observational rows (sampled per step).
         n_train_max: Largest number of observational rows.
-        n_test: Query rows per dataset.
+        n_test: Query rows per dataset (ignored if ``n_rows`` is set).
+        n_rows: If set, every dataset has this many rows and the query rows are the rest,
+            ``n_rows - n_train`` (paper Algorithm 1: ``n_test = M_max - n_train``).
         target: ``"interventional"`` (Do-PFN) or ``"observational"`` (sanity check, Dont-PFN).
         val_every: Validate every this many steps.
         n_val_datasets: Size of the fixed validation set.
@@ -85,6 +87,7 @@ class TrainConfig:
     n_train_min: int = 50
     n_train_max: int = 1000
     n_test: int = 200
+    n_rows: int | None = None
     target: Target = "interventional"
     val_every: int = 500
     n_val_datasets: int = 256
@@ -105,6 +108,8 @@ class TrainConfig:
     def __post_init__(self) -> None:
         if not 1 <= self.n_train_min <= self.n_train_max:
             raise ValueError("Need 1 <= n_train_min <= n_train_max.")
+        if self.n_rows is not None and self.n_train_max >= self.n_rows:
+            raise ValueError("Need n_train_max < n_rows (at least one query row).")
         if self.target not in ("interventional", "observational"):
             raise ValueError(f"Unknown target {self.target!r}")
 
@@ -147,14 +152,20 @@ def resolve_device(device: str) -> torch.device:
     return torch.device(device)
 
 
+def sample_sizes(config: TrainConfig, generator: torch.Generator) -> tuple[int, int]:
+    """Observational and query rows of one batch (one draw of ``generator``)."""
+    n_train = int(torch.randint(config.n_train_min, config.n_train_max + 1, (1,), generator=generator))
+    return n_train, config.n_test if config.n_rows is None else config.n_rows - n_train
+
+
 def sample_batch(
     sampler: PriorSampler | AuthorsPriorSampler, seed: int, step: int, config: TrainConfig
 ) -> ModelBatch:
     """The training batch of ``step`` (CPU), fully determined by ``(seed, step)``."""
     generator = torch.Generator().manual_seed(derive_seed(seed, step))
-    n_train = int(torch.randint(config.n_train_min, config.n_train_max + 1, (1,), generator=generator))
+    n_train, n_test = sample_sizes(config, generator)
     samples = [
-        sampler.sample(derive_seed(seed, step, b), n_train=n_train, n_test=config.n_test).data
+        sampler.sample(derive_seed(seed, step, b), n_train=n_train, n_test=n_test).data
         for b in range(config.batch_size)
     ]
     return to_model_batch(samples, target=config.target)
@@ -183,10 +194,10 @@ def validation_batches(config: TrainConfig) -> list[ModelBatch]:
     n_batches = math.ceil(config.n_val_datasets / config.val_batch_size)
     for k in range(n_batches):
         generator = torch.Generator().manual_seed(derive_seed(VAL_STREAM, k))
-        n_train = int(torch.randint(config.n_train_min, config.n_train_max + 1, (1,), generator=generator))
+        n_train, n_test = sample_sizes(config, generator)
         size = min(config.val_batch_size, config.n_val_datasets - k * config.val_batch_size)
         samples = [
-            sampler.sample(derive_seed(VAL_STREAM, k, b), n_train=n_train, n_test=config.n_test).data
+            sampler.sample(derive_seed(VAL_STREAM, k, b), n_train=n_train, n_test=n_test).data
             for b in range(size)
         ]
         batches.append(to_model_batch(samples, target=config.target))
@@ -199,9 +210,9 @@ def compute_borders(config: TrainConfig, n_bins: int) -> torch.Tensor:
     targets = []
     for i in range(config.n_border_datasets):
         size_gen = torch.Generator().manual_seed(derive_seed(BORDER_STREAM, i))
-        n_train = int(torch.randint(config.n_train_min, config.n_train_max + 1, (1,), generator=size_gen))
+        n_train, n_test = sample_sizes(config, size_gen)
         batch = to_model_batch(
-            [sampler.sample(derive_seed(BORDER_STREAM, i, 0), n_train=n_train, n_test=config.n_test).data],
+            [sampler.sample(derive_seed(BORDER_STREAM, i, 0), n_train=n_train, n_test=n_test).data],
             target=config.target,
         )
         targets.append(normalize_y(batch.y_target, batch.y_ob).flatten())

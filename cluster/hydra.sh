@@ -7,10 +7,11 @@
 #   bash cluster/hydra.sh data           # case studies -> /home/space/datasets/dopfn_case_studies
 #   bash cluster/hydra.sh artifacts      # the authors' Do-PFN weights -> Do-PFN/artifacts (no job)
 #   bash cluster/hydra.sh smoke          # 10-minute training test on a GPU
-#   bash cluster/hydra.sh train [--long|--partition P] [--name NAME] [--cpus N] [--seed N] [config]
+#   bash cluster/hydra.sh train [--long|--partition P] [--name NAME] [--cpus N] [--seed N] [--max-minutes M] [config]
 #                                        # (2 h job; --long: 5 h; P: 2h/5h/2d/7d); again = continue; --name = separate
 #                                        # run in outputs/train/NAME; --cpus = CPU cores (default 8);
 #                                        # --seed = override the config seed (data and init)
+#                                        # --max-minutes = stop earlier than the partition limit (timing tests)
 #   bash cluster/hydra.sh train-pack [--partition P] [--cpus-per-run N] --label L NAME:SEED:CONFIG...
 #                                        # several runs in one job, one GPU each (only jobs are limited)
 #   bash cluster/hydra.sh evaluate [--name NAME]  # trained model vs. baselines -> outputs/eval/NAME
@@ -57,7 +58,7 @@ for tool in sbatch squeue; do
 done
 
 usage() {
-    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -268,12 +269,18 @@ train)
             seed_args="--seed $2"
             shift
             ;;
+        --max-minutes)
+            [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || { echo "--max-minutes needs a number, e.g. --max-minutes 20" >&2; exit 1; }
+            max_minutes=$2
+            shift
+            ;;
         -*) echo "Unknown option: $1" >&2; exit 1 ;;
         *) config=$1 ;;
         esac
         shift
     done
     [[ -f "$config" ]] || { echo "Config not found: $config" >&2; exit 1; }
+    if [[ -n "${max_minutes:-}" ]] && (( max_minutes < minutes )); then minutes=$max_minutes; fi
     job_name=train
     [[ "$name" == default ]] || job_name=train-${name//\//-}
     out_dir=outputs/train/$name

@@ -34,7 +34,7 @@ def test_train_config_defaults() -> None:
 
 
 def test_yaml_configs_load() -> None:
-    pilots = [f"{p.parent.name}/{p.stem}" for d in ("pilot", "budget") for p in sorted((REPO_ROOT / "configs/train" / d).glob("*.yaml"))]
+    pilots = [f"{p.parent.name}/{p.stem}" for d in ("pilot", "budget", "paper") for p in sorted((REPO_ROOT / "configs/train" / d).glob("*.yaml"))]
     for name in ("default", "debug", "do_pfn", "dont_pfn", "do_pfn_authors", "dont_pfn_authors", *pilots):
         model_config, config = load_train_config(REPO_ROOT / "configs/train" / f"{name}.yaml")
         Model.from_config(model_config)
@@ -59,9 +59,11 @@ def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
     assert configs[""] == configs["_authors"]
 
 
-def test_budget_dont_pfn_configs_differ_only_in_target() -> None:  # req ms2 I6, budget runs (plan.md)
-    for run in ("ours_small_100k", "authors_small_100k", "ours_large_30k", "authors_large_30k"):
-        do, dont = (load_yaml(REPO_ROOT / f"configs/train/budget/{run}{s}.yaml") for s in ("", "_dont"))
+def test_budget_and_paper_dont_pfn_configs_differ_only_in_target() -> None:  # req ms2 I6 (plan.md)
+    pairs = [(f"budget/{run}", f"budget/{run}_dont")
+             for run in ("ours_small_100k", "authors_small_100k", "ours_large_30k", "authors_large_30k")]
+    for do_name, dont_name in [*pairs, ("paper/do_pfn", "paper/dont_pfn")]:
+        do, dont = (load_yaml(REPO_ROOT / f"configs/train/{name}.yaml") for name in (do_name, dont_name))
         assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
         do["train"].pop("out_dir"), dont["train"].pop("out_dir")
         assert do == dont
@@ -171,3 +173,15 @@ def test_training_runs_in_mixed_precision(tmp_path: Path) -> None:
     history = train(model, _config(tmp_path, mixed_precision=True, activation_checkpointing=True))
     assert all(math.isfinite(v) for v in history["train"] + history["val"])
     assert all(p.dtype == torch.float32 for p in model.parameters())
+
+
+def test_fixed_row_count_puts_the_rest_into_the_query() -> None:  # paper Algorithm 1 (plan.md, paper recipe)
+    config = TrainConfig(n_train_min=10, n_train_max=30, n_rows=40, batch_size=2)
+    sizes = set()
+    for step in range(5):
+        batch = sample_batch(PriorSampler(), 0, step, config)
+        assert batch.X.shape[1] == 40 and batch.y_target.shape[1] == 40 - batch.n_ob
+        sizes.add(batch.n_ob)
+    assert len(sizes) > 1 and all(10 <= n <= 30 for n in sizes)
+    with pytest.raises(ValueError):
+        TrainConfig(n_train_min=10, n_train_max=40, n_rows=40)
