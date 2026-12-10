@@ -1,0 +1,15 @@
+# ms2 cost (Discussion, plan.md "Analysis plan"): inference time of every method on the same GPU, on the 100
+# Observed Confounder datasets. Our models: the 1.1M runs on the authors' prior (Dont-PFN: the first finished seed).
+#   bash cluster/hydra.sh evaluate-ms2 --config configs/eval/timing_gpu.yaml   (GPU, 2h partition)
+datasets: [observed_confounder]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  do-pfn: [0]
+  dont-pfn: [4]
+  s-learner: [0]
+  t-learner: [0]
+  group-means: [0]
+  do-pfn-authors: [0]
+checkpoint_dir: outputs/train/authors
+out_dir: outputs/eval/timing-gpu
