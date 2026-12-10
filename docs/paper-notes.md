@@ -75,7 +75,15 @@ our hyperparameters.
 | Peak learning rate / warmup | 8.5e-5 / 256 epochs = 32768 steps | 3e-4 / 1000 steps |
 | Dropout / mixed precision | 0 / yes | 0 / no |
 
-Datasets seen: authors about 1.05M, ours 0.48M (and smaller ones). Our model reproduces their
+Datasets seen: authors about 1.05M, ours 0.48M (and smaller ones).
+
+**Learning-rate schedule (verified 2026-12-10).** The checkpoint's optimizer (Adam, betas 0.9/0.999,
+weight decay 0) ends at lr = 3.979331822558305e-15. Linear warmup over 256 epochs (32768 steps), then
+cosine decay to 0 at step 262144 with peak 8.485e-5 gives exactly this value at the last step, so the
+authors used the same schedule type as we do (warmup + cosine to 0) and trained all 2048 epochs
+(`trained_epochs_until_now` = 2048 at the top level of the checkpoint; the 1907 inside `config` is
+from an earlier save). Differences: peak lr (8.5e-5 at batch 4; linearly scaled to batch 16: 3.4e-4,
+ours 3e-4), warmup share (12.5% vs. our fixed 1000 steps: 3% of 30k, 1% of 100k), datasets per run. Our model reproduces their
 size exactly with d_model 192, 12 layers, 6 heads, d_ff 768, 100 bins (7.35M).
 
 ## Evaluation in the paper
