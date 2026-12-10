@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-## Current milestone: `ms1` (Data and Prototype)
+## Current milestone: `ms2` (Reproducing a Result)
 
 Before starting any work, read:
-1. `docs/milestones/ms1/requirements.md` (what must be delivered, as a checklist)
-2. `docs/milestones/ms1/plan.md` (team split, dependencies)
-3. `docs/milestones/ms1/status.md` (what is done, what is next)
+1. `docs/milestones/ms2/requirements.md` (what must be delivered, as a checklist)
+2. `docs/milestones/ms2/plan.md` (team split, dependencies)
+3. `docs/milestones/ms2/status.md` (what is done, what is next)
 4. `docs/decisions.md` (open and agreed interface decisions)
 
 Read `docs/paper-notes.md` whenever paper details matter (prior, Algorithm 1, model, evaluation).

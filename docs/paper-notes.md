@@ -72,3 +72,38 @@ to confirm this choice (see `docs/decisions.md`, D5).
   Also RealCause and two known-graph datasets (Law School, Amazon Sales).
 - Stated limitations: depends on the synthetic prior matching reality, binary treatment only, no
   truly real ground truth.
+
+## Details needed for ms2 (Do-PFN vs. Dont-PFN, CATE)
+
+- **Section 4.2 / Figure 3, first row (outcomes).** Do-PFN is significantly better than Random
+  Forest, TabPFN (v2) and Dont-PFN. The paper's explanation: context rows come from the original SCM,
+  query rows from the intervened SCM (edges into t removed), so $p(t^{ob}, y^{ob})$ and
+  $p(t^{in}, y^{in})$ differ when t and the covariates are dependent. When they are independent
+  (Common Effect) the mismatch disappears and regression models are as good as Do-PFN. TabPFN (v2)
+  and Do-PFN are also similar when the treatment effect is small (Appendix Figure 9).
+- **Section 4.3 / Figure 3, second and third rows (CATE, ATE).** CATE per Eq. (6)/(20): mean of the
+  predicted distribution under $do(1)$ minus under $do(0)$. Do-PFN beats meta-learners, causal-forest
+  DML, DragonNet and TARNet. The baselines get worse when unconfoundedness is violated (Appendix
+  Figure 11); Do-PFN stays more consistent. Do-PFN's small CID bias is almost the same for $do(0)$
+  and $do(1)$ and cancels in the CATE (Figure 14).
+- **Plots and tests.** Box plots of normalized MSE over 100 datasets per case study; bars show the
+  median with a 95% confidence interval. Significance: Friedman test with post-hoc Nemenyi
+  (Autorank package), shown as critical difference plots (Appendix E.6).
+- **Metric (Appendix D.2, Eq. 19).** $\frac{1}{n}\sum_i \left(\frac{y_i - \hat y_i}{\max(y) - \min(y)}\right)^2$.
+  The ms2 sheet fixes the normaliser for **both** outcomes and CATE: the range of the true
+  interventional outcomes of the dataset.
+- **Baselines (Appendix D.3).**
+  - Dont-PFN: same model and prior, trained to approximate the observational posterior predictive
+    $p(y^{ob} \mid x^{ob}, D_{ob})$; also used for CATE.
+  - TabPFN (v2): `TabPFNRegressor` on the observational data, i.e. $p(y^{ob} \mid x^{ob}, D_{ob})$.
+    This equals the S-learner's outcome prediction.
+  - S-learner (TabPFN): one TabPFN on treatment and covariates, CATE = prediction at t=1 minus t=0.
+  - T-learner (TabPFN): separate TabPFNs for treated and control, CATE = difference of their
+    predictions.
+  - Also in the paper (not required for ms2): X-learner, DML (TabPFN), DoWhy (Int./Cntf.) with the
+    true graph, Random Forest, Do-PFN variants.
+- **Common Effect (Appendix E.4, Figure 16).** Represents a randomized controlled trial: t is sampled
+  independently of $x_1$, and $y = f(x_1, t, \epsilon_y)$. Only here do standard regression models
+  predict the CID about as well as Do-PFN.
+- **Uncertainty (Figure 17).** Do-PFN's predicted distribution is very uncertain on Unobserved
+  Confounder (not identifiable) and on Observed Mediator.

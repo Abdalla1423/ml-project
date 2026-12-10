@@ -111,6 +111,41 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
   then `chmod -R a+r`.
 - **Affected modules:** data, evaluation
 
+### D10: Location and return format of `train_apply`
+- **Status:** OPEN
+- **Raised in:** ms2
+- **Question:** The sheet fixes `train_apply(method='do-pfn', dataset='observed_confounder', ...)`
+  returning predicted interventional outcomes and CATEs for the test data of `dataset`. Which module,
+  and in what form (a case study has 100 test datasets)?
+- **Proposal:** a shared module `dopfn.experiment` (it uses data, model, training and baselines),
+  exported as `dopfn.train_apply`. Returns one `(y_in_pred, cate_pred)` pair of `(n,)` arrays per test
+  dataset, in the order `load_data` yields them, so the evaluation can pair them with the ground
+  truth. Checkpoints are found by method and seed under a configurable directory; if none is found,
+  the model is trained with the ms2 config.
+- **Affected modules:** data, model, training, baselines, evaluation
+
+### D11: TabPFN (v2) as base learner on the cluster
+- **Status:** OPEN
+- **Raised in:** ms2
+- **Question:** The sheet asks for the pre-trained TabPFN (v2) as base learner of the S- and
+  T-learner, as in the paper. Which `tabpfn` package version gives the v2 weights, how are the
+  weights downloaded on the cluster (internet access, licence or token), and where are they stored?
+- **Proposal:** to be filled in after checking on the cluster. Pin the version in `pyproject.toml`
+  as an optional dependency group; store the weights next to the datasets, outside git.
+- **Affected modules:** baselines, evaluation
+
+### D12: Seeds and significance test
+- **Status:** OPEN
+- **Raised in:** ms2
+- **Question:** How many training seeds for Do-PFN and Dont-PFN, and how to test whether differences
+  are significant?
+- **Proposal:** 5 training seeds per model (about 15 GPU hours at the ms1 budget). Per case study,
+  a paired Wilcoxon signed-rank test over datasets (same datasets for all methods), per seed and on
+  the seed-averaged errors; spread over seeds reported as std. The paper uses a Friedman test with a
+  post-hoc Nemenyi test (Autorank, critical difference plots), which we could add for the
+  comparison of all methods.
+- **Affected modules:** training, evaluation
+
 ## Agreed decisions
 
 ### D7: External code is copied into the repo
