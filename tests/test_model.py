@@ -156,6 +156,15 @@ def test_make_borders() -> None:
     assert torch.all(discrete[1:] > discrete[:-1])
 
 
+def test_make_borders_ignores_rare_extremes_with_tail_quantile() -> None:
+    y = torch.cat([torch.randn(100_000), torch.tensor([2400.0, -1200.0])])  # two extreme datasets
+    plain, robust = make_borders(100, y), make_borders(100, y, tail_quantile=1e-4)
+    assert plain[-1] > 2400 and robust[-1] < 10 and robust[0] > -10
+    torch.testing.assert_close(plain[1:-1], robust[1:-1])  # inner borders unchanged
+    with pytest.raises(ValueError):
+        make_borders(100, y, tail_quantile=0.02)
+
+
 def test_nll_loss_prefers_the_right_target(model: Model) -> None:  # req M6
     dist = BarDistribution(torch.linspace(-3, 3, 21))
     logits = torch.full((2, 5, 20), -10.0)

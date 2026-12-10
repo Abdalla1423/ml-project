@@ -27,6 +27,7 @@ train:
   n_val_datasets: 256
   val_batch_size: 32
   n_border_datasets: 1000
+  border_tail_quantile: 1.0e-4   # outer bins from the 0.01%/99.99% quantiles (rare extreme datasets)
   log_every: 50
   checkpoint_every: 500
   num_workers: 6

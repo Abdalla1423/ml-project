@@ -52,9 +52,10 @@ def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
         do["train"].pop("out_dir"), dont["train"].pop("out_dir")
         assert do == dont
         configs[suffix] = do
-    # The two priors' runs differ only in the prior.
+    # The two priors' runs differ only in the prior (and the robust bin range it needs).
     assert (configs[""].pop("data"), configs["_authors"].pop("data")) == (
         "configs/data/prior.yaml", "configs/data/prior_authors.yaml")
+    assert configs["_authors"]["train"].pop("border_tail_quantile") == 1e-4
     assert configs[""] == configs["_authors"]
 
 

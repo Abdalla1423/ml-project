@@ -58,6 +58,9 @@ class TrainConfig:
         n_val_datasets: Size of the fixed validation set.
         val_batch_size: Datasets per validation batch (one row count per batch).
         n_border_datasets: Prior datasets used to place the bin borders.
+        border_tail_quantile: Outer bin range from this quantile instead of the extremes
+            (``make_borders``); needed for the authors' prior, whose rare extreme datasets made
+            the edge bins thousands of units wide.
         log_every: Average the training loss over this many steps per log line.
         checkpoint_every: Save ``checkpoint_latest.pt`` every this many steps.
         num_workers: Data-generating worker processes (0: main process).
@@ -87,6 +90,7 @@ class TrainConfig:
     n_val_datasets: int = 256
     val_batch_size: int = 32
     n_border_datasets: int = 500
+    border_tail_quantile: float = 0.0
     log_every: int = 50
     checkpoint_every: int = 1000
     num_workers: int = 0
@@ -201,7 +205,7 @@ def compute_borders(config: TrainConfig, n_bins: int) -> torch.Tensor:
             target=config.target,
         )
         targets.append(normalize_y(batch.y_target, batch.y_ob).flatten())
-    return make_borders(n_bins, torch.cat(targets))
+    return make_borders(n_bins, torch.cat(targets), tail_quantile=config.border_tail_quantile)
 
 
 @torch.no_grad()
