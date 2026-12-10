@@ -18,6 +18,7 @@
 # Every step submits a SLURM job and returns immediately; `status` shows how it is going.
 # Run it in a normal login session (ssh <username>@hydra.ml.tu-berlin.de).
 # Optional: export DOPFN_MAIL=<email> to get an email when a job ends or fails.
+# Optional: DOPFN_AFTER=<jobid>[:<jobid>] bash cluster/hydra.sh ... starts the job after those jobs.
 # See cluster/README.md for the step-by-step guide.
 set -euo pipefail
 
@@ -53,7 +54,7 @@ for tool in sbatch squeue; do
 done
 
 usage() {
-    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -73,7 +74,15 @@ submit() {
         mail=(--mail-type=END,FAIL --mail-user="$DOPFN_MAIL")
     fi
     # --nodes=1: without it, SLURM on hydra spreads "N CPUs" over N nodes (one GPU on each).
-    job=$(sbatch --parsable --nodes=1 --job-name="dopfn-$name" --output="logs/$name-%j.out" ${mail[@]+"${mail[@]}"} "$@")
+    # DOPFN_AFTER=<jobid>[:<jobid>...]: start only after these jobs have ended (chains runs).
+    local after=()
+    if [[ -n "${DOPFN_AFTER:-}" ]]; then
+        [[ "$DOPFN_AFTER" =~ ^[0-9]+(:[0-9]+)*$ ]] || { echo "DOPFN_AFTER must be job ids separated by ':'" >&2; exit 1; }
+        after=(--dependency="afterany:$DOPFN_AFTER")
+    fi
+    job=$(sbatch --parsable --nodes=1 --job-name="dopfn-$name" --output="logs/$name-%j.out" \
+        ${mail[@]+"${mail[@]}"} ${after[@]+"${after[@]}"} "$@")
+    [[ -z "${DOPFN_AFTER:-}" ]] || echo "Job $job starts after job(s) $DOPFN_AFTER have ended."
     echo "Submitted job $job ($name). Log: logs/$name-$job.out"
     if [[ -n "${DOPFN_MAIL:-}" ]]; then
         echo "An email goes to $DOPFN_MAIL when the job ends or fails."
@@ -211,7 +220,9 @@ train)
     out_dir=outputs/train/$name
     workers=$((cpus > 2 ? cpus - 2 : 1))  # data-generation processes; the rest is for the main process
     # Only one job per run name: two jobs on the same folder would overwrite each other's checkpoints.
-    existing=$(squeue -h -u "$USER" -n "dopfn-$job_name" -o "%i (%T)" | paste -sd ' ' -)
+    # Exception: jobs listed in DOPFN_AFTER, because the new job only starts once they have ended.
+    existing=$(squeue -h -u "$USER" -n "dopfn-$job_name" -o "%i" | while read -r id; do
+        [[ ":${DOPFN_AFTER:-}:" == *":$id:"* ]] || echo "$id"; done | paste -sd ' ' -)
     if [[ -n "$existing" ]]; then
         echo "A training job for '$name' is already queued or running: $existing." >&2
         echo "Wait for it, cancel it (scancel <JOBID>), or start a separate run: train --name <other-name>" >&2

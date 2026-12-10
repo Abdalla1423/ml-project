@@ -5,6 +5,17 @@ Reference requirement IDs from `requirements.md` (e.g. I1, R3).
 
 ## Log
 
+- 2026-12-10 (B): `train_apply` (I1–I5, `dopfn.experiment`), ms2 evaluation
+  (`scripts/evaluate_ms2.py`, `configs/eval/ms2.yaml`: per-dataset outcome/CATE/ATE NMSE normalized
+  by the outcome range, wall time) and report material (`scripts/make_ms2_report.py`: box plots,
+  median [95% CI] ± seed std tables, Wilcoxon + Holm, best/median/worst, cost, `setup.json` for L1).
+  Case-study grouping for R4 from the stored graphs (D13): only Unobserved Confounder hides a
+  confounder; Front-Door = Back-Door structure in the authors' data. Cluster: per user at most 2
+  running jobs per teaching partition (2h, 5h; 2d and 7d: 1), so runs are spread over partitions
+  (`--partition`). Running: Do-PFN / Dont-PFN seed 0 (RTX 3090, ~190 steps/min, ~2.6 h per run);
+  queued: seeds 1–2; baselines evaluating. After 2500 steps: validation CATE MSE Do-PFN 0.17,
+  Dont-PFN 0.76, group means 0.20. Next: seeds 3–4, continue seed 0, evaluation, report material.
+
 - 2026-12-10 (B): Baselines for R2. `SLearner` / `TLearner` (`dopfn.baselines.metalearners`) with
   TabPFN (v2) via `tabpfn==2.0.9` (D11); `AuthorsDoPFN` (`dopfn.baselines.reference`) wraps the
   authors' `DoPFNRegressor` (weights via `hydra.sh artifacts`; one import in `Do-PFN/model/layer.py`

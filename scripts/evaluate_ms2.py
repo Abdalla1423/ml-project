@@ -8,7 +8,7 @@ For each method and seed it writes ``<out_dir>/scores/<method>-s<seed>.csv`` (on
 dataset: normalized outcome, CATE and ATE error, the outcome range used, sizes and the wall time of
 fit + predict) and ``<out_dir>/predictions/<method>-s<seed>/<dataset>.npz``. Finished
 (method, seed, dataset) combinations are skipped, so a job that hit its time limit can be rerun.
-Do-PFN / Dont-PFN runs without a checkpoint are skipped (train them first, see cluster/README.md).
+Do-PFN / Dont-PFN runs without a checkpoint or with unfinished training are skipped.
 """
 
 import argparse
@@ -36,6 +36,15 @@ def done_datasets(path: Path) -> set[str]:
         return {row["dataset"] for row in csv.DictReader(f)}
 
 
+def training_finished(checkpoint: Path) -> bool:
+    """Whether the run of ``checkpoint`` reached its configured number of steps."""
+    latest = checkpoint.parent / "checkpoint_latest.pt"
+    if not latest.is_file():
+        return True  # a checkpoint given without its run folder: trust it
+    state = torch.load(latest, map_location="cpu", weights_only=True)
+    return state["step"] >= (state.get("train_config") or {}).get("steps", 0)
+
+
 def run_method(method: str, seed: int, config: dict, out_dir: Path, device: str) -> None:
     """Evaluate one method and seed on all configured datasets that are not done yet."""
     name = f"{method}-s{seed}"
@@ -44,9 +53,14 @@ def run_method(method: str, seed: int, config: dict, out_dir: Path, device: str)
     if not todo:
         print(f"{name}: done")
         return
-    if method in TRAIN_CONFIGS and not checkpoint_path(method, seed, config["checkpoint_dir"]).is_file():
-        print(f"{name}: no checkpoint in {config['checkpoint_dir']}, skipped")
-        return
+    if method in TRAIN_CONFIGS:
+        checkpoint = checkpoint_path(method, seed, config["checkpoint_dir"])
+        if not checkpoint.is_file():
+            print(f"{name}: no checkpoint in {config['checkpoint_dir']}, skipped")
+            return
+        if not training_finished(checkpoint):
+            print(f"{name}: training not finished (continue it with hydra.sh train), skipped")
+            return
     estimator = make_estimator(method, seed, checkpoint_dir=config["checkpoint_dir"],
                                train_if_missing=False, device=device)
     scores_path.parent.mkdir(parents=True, exist_ok=True)
