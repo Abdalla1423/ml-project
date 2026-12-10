@@ -12,6 +12,7 @@
 #                                        # run in outputs/train/NAME; --cpus = CPU cores (default 8);
 #                                        # --seed = override the config seed (data and init)
 #   bash cluster/hydra.sh evaluate [--name NAME]  # trained model vs. baselines -> outputs/eval/NAME
+#   bash cluster/hydra.sh evaluate-ms2 [METHOD...]  # ms2: all methods/seeds -> outputs/eval/ms2
 #   bash cluster/hydra.sh status         # your jobs and the end of the newest log
 #
 # Every step submits a SLURM job and returns immediately; `status` shows how it is going.
@@ -41,7 +42,7 @@ for tool in sbatch squeue; do
 done
 
 usage() {
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -239,6 +240,26 @@ $header
 apptainer exec --nv "$SIF" python scripts/evaluate.py --config configs/eval/default.yaml \\
     --checkpoint "$checkpoint" --out-dir "outputs/eval/$name" --plot
 echo "Evaluation done: outputs/eval/$name"
+EOF
+    ;;
+
+evaluate-ms2)
+    # ms2: every method and seed of configs/eval/ms2.yaml on the prior test set and the case studies,
+    # in the TabPFN container on a GPU. Optional: the methods to run (default: all). Skips what is
+    # done and Do-PFN / Dont-PFN seeds without a checkpoint, so run it again after more training.
+    [[ -f "$TABPFN_SIF" ]] || { echo "No container at $TABPFN_SIF. Run 'bash cluster/hydra.sh setup --tabpfn' first." >&2; exit 1; }
+    [[ -f Do-PFN/artifacts/dopfn_model.pkl ]] || { echo "No Do-PFN weights. Run 'bash cluster/hydra.sh artifacts' first." >&2; exit 1; }
+    methods=("$@")
+    job_name=evaluate-ms2
+    [[ ${#methods[@]} -eq 0 ]] || job_name=evaluate-ms2-$(IFS=-; echo "${methods[*]}")
+    method_args=""
+    [[ ${#methods[@]} -eq 0 ]] || method_args="--methods ${methods[*]}"
+    submit "$job_name" --partition=$GPU-2h --gpus-per-node=1 --ntasks-per-node=4 <<EOF
+$header
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+apptainer exec --nv "$TABPFN_SIF" python scripts/evaluate_ms2.py --config configs/eval/ms2.yaml \\
+    --device cuda $method_args
+echo "ms2 evaluation done: outputs/eval/ms2"
 EOF
     ;;
 

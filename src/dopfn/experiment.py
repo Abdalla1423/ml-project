@@ -14,7 +14,8 @@ Methods:
     ``do-pfn-authors``: the authors' pre-trained Do-PFN (``DoPFNRegressor``) as a reference.
 """
 
-from collections.abc import Iterator
+import time
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
@@ -140,13 +141,22 @@ def train_apply(
         One ``Prediction`` per test dataset, in the order ``test_datasets`` yields them.
     """
     estimator = make_estimator(method, seed, checkpoint, checkpoint_dir, train_if_missing, train_config, device)
-    predictions = []
-    for sample in test_datasets(dataset, n_datasets, data_root):
+    return [prediction for _, prediction, _ in apply(estimator, test_datasets(dataset, n_datasets, data_root))]
+
+
+def apply(estimator, samples: Iterable[CausalDataset]) -> Iterator[tuple[CausalDataset, Prediction, float]]:
+    """Fit ``estimator`` on each dataset's observational rows and predict its query rows.
+
+    Yields:
+        ``(sample, prediction, seconds)``; ``seconds`` is the wall time of fit + predict + predict_cate.
+    """
+    for sample in samples:
+        start = time.perf_counter()
         estimator.fit(sample.X_ob.numpy(), sample.y_ob.numpy())
         X_in = sample.X_in.numpy()
-        predictions.append(Prediction(
+        prediction = Prediction(
             np.asarray(estimator.predict(X_in), dtype=float),
             np.asarray(estimator.predict_cate(X_in), dtype=float),
-        ))
-    return predictions
+        )
+        yield sample, prediction, time.perf_counter() - start
 

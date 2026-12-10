@@ -1,0 +1,27 @@
+# ms2 evaluation (owner: B). Read by scripts/evaluate_ms2.py; cluster: bash cluster/hydra.sh evaluate-ms2.
+# Test data: the held-out prior test set (own seed stream, as in ms1) and the seven case studies of
+# the paper (six of Figure 2 plus Common Effect, Appendix E.4), 100 datasets each.
+datasets:
+  - prior
+  - observed_confounder
+  - observed_mediator
+  - confounder_mediator
+  - unobserved_confounder
+  - backdoor_criterion
+  - frontdoor_criterion
+  - common_effect
+n_prior_datasets: 256
+
+# Method -> seeds. Do-PFN / Dont-PFN: training seeds (one run per seed, decision D12; checkpoints in
+# <checkpoint_dir>/<method>-s<seed>/). S-/T-learner: TabPFN's random state. Group means and the
+# authors' Do-PFN are deterministic, so one seed.
+methods:
+  do-pfn: [0, 1, 2, 3, 4]
+  dont-pfn: [0, 1, 2, 3, 4]
+  s-learner: [0, 1, 2]
+  t-learner: [0, 1, 2]
+  group-means: [0]
+  do-pfn-authors: [0]
+
+checkpoint_dir: outputs/train
+out_dir: outputs/eval/ms2
