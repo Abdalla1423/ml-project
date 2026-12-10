@@ -105,5 +105,13 @@ to confirm this choice (see `docs/decisions.md`, D5).
 - **Common Effect (Appendix E.4, Figure 16).** Represents a randomized controlled trial: t is sampled
   independently of $x_1$, and $y = f(x_1, t, \epsilon_y)$. Only here do standard regression models
   predict the CID about as well as Do-PFN.
+- **Case-study graphs in the authors' data (checked 2026-12-10, `do_scm.graph` and `x_idcs` of the
+  pickles; same as `docs/milestones/ms1/report/case_study_graphs.png`).** Observed Confounder,
+  Observed Mediator, Confounder + Mediator: no hidden variable. Unobserved Confounder: two
+  confounders, one observed, one hidden. **Back-Door and Front-Door have the same structure:**
+  confounder observed, mediator hidden (the paper describes Front-Door with a hidden confounder and an
+  observed mediator). Common Effect: t independent of the covariate. So only Unobserved Confounder
+  has unobserved confounding (ms2 R4 grouping, decision D13). The paper's own unconfoundedness split
+  (Appendix Figure 11) is different: it counts the mediator cases and Front-Door as violating it.
 - **Uncertainty (Figure 17).** Do-PFN's predicted distribution is very uncertain on Unobserved
   Confounder (not identifiable) and on Observed Mediator.

@@ -151,6 +151,18 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
   comparison of all methods.
 - **Affected modules:** training, evaluation
 
+### D13: Case studies with and without unobserved confounding (ms2 R4)
+- **Status:** OPEN
+- **Raised in:** ms2
+- **Question:** The sheet asks to distinguish case studies with and without unobserved confounding.
+  Which are which?
+- **Proposal:** decide from the graphs stored in the authors' case-study data (see
+  `docs/paper-notes.md`), not from the paper's text: only Unobserved Confounder has a hidden
+  confounder. Back-Door and Front-Door hide a mediator (no hidden confounder), the other four hide
+  nothing. The report states this and that Front-Door differs from the paper's description; the
+  paper's unconfoundedness split (Figure 11) is shown as a second view where useful.
+- **Affected modules:** evaluation, report
+
 ## Agreed decisions
 
 ### D7: External code is copied into the repo

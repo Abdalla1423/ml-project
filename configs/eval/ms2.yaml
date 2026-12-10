@@ -11,6 +11,7 @@ datasets:
   - frontdoor_criterion
   - common_effect
 n_prior_datasets: 256
+n_case_study_datasets: null   # null: all 100 per case study (a number only for quick tests)
 
 # Method -> seeds. Do-PFN / Dont-PFN: training seeds (one run per seed, decision D12; checkpoints in
 # <checkpoint_dir>/<method>-s<seed>/). S-/T-learner: TabPFN's random state. Group means and the

@@ -55,7 +55,7 @@ def run_method(method: str, seed: int, config: dict, out_dir: Path, device: str)
         "gpu": torch.cuda.get_device_name() if torch.cuda.is_available() else None,
     }) + "\n")
     for dataset in todo:
-        n = config["n_prior_datasets"] if dataset == "prior" else None
+        n = config["n_prior_datasets"] if dataset == "prior" else config.get("n_case_study_datasets")
         rows, predictions = [], {"y_in": [], "cate": []}
         for index, (sample, prediction, seconds) in enumerate(apply(estimator, test_datasets(dataset, n))):
             scores = dataset_scores(sample.y_in.numpy(), sample.cate.numpy(), prediction.y_in, prediction.cate)
