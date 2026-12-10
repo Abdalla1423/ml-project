@@ -4,6 +4,11 @@ Usage:
     python scripts/make_ms2_report.py
     python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2 --train-dir outputs/train \
         --out docs/milestones/ms2/report
+    # authors' prior: our runs from ms2-authors, the baselines from ms2 (first folder wins per method),
+    # Do/Dont ratios next to our prior, budget and size runs:
+    python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-authors outputs/eval/ms2 \
+        --train-dir outputs/train/authors --compare-eval-dir outputs/eval/ms2 \
+        --budget "1.1M 100k=outputs/eval/budget-authors-small-100k" --out docs/milestones/ms2/report/authors
 
 Reads the per-dataset scores and predictions of ``scripts/evaluate_ms2.py`` (``--eval-dir``), the
 training logs and checkpoints of the Do-PFN / Dont-PFN runs (``--train-dir``) and, for the
@@ -16,7 +21,9 @@ Conventions (ms2 sheet and ms1 feedback, requirements R1-R6 and L1-L3):
 - a method's error on a dataset is the mean over its seeds; tables report the median over datasets
   with a 95% bootstrap interval of that median, and the spread over seeds separately;
 - numbers are rounded to 2 significant digits;
-- significance: paired Wilcoxon signed-rank tests over datasets, Holm-corrected per table.
+- significance: paired Wilcoxon signed-rank tests over datasets, Holm-corrected over the datasets of
+  one comparison; the same test per training seed gives "holds in k of n seeds"; a difference "holds"
+  if p_Holm < 0.01 and at least 80% of the seeds agree (4 of 5; plan.md, "Analysis plan").
 """
 
 import argparse
@@ -78,12 +85,24 @@ def save(fig: plt.Figure, out: Path, name: str) -> None:
 # --- Loading -------------------------------------------------------------------------------------
 
 
-def load_scores(eval_dir: Path) -> pd.DataFrame:
-    """All per-dataset scores (one row per method, seed, dataset and test dataset index)."""
-    frames = [pd.read_csv(path) for path in sorted((eval_dir / "scores").glob("*.csv"))]
+def load_scores(eval_dirs: list[Path]) -> tuple[pd.DataFrame, dict[str, Path]]:
+    """All per-dataset scores (one row per method, seed, dataset and test dataset index).
+
+    A method is taken from the first folder that has it, so our runs on one prior can be combined with
+    the baselines of another folder. Returns the scores and the folder of each method.
+    """
+    frames, sources = [], {}
+    for eval_dir in eval_dirs:
+        for path in sorted((eval_dir / "scores").glob("*.csv")):
+            frame = pd.read_csv(path)
+            method = frame.method.iloc[0] if len(frame) else None
+            if method is None or sources.get(method, eval_dir) != eval_dir:
+                continue
+            sources[method] = eval_dir
+            frames.append(frame)
     if not frames:
-        raise FileNotFoundError(f"No scores in {eval_dir / 'scores'}; run scripts/evaluate_ms2.py first.")
-    return pd.concat(frames, ignore_index=True)
+        raise FileNotFoundError(f"No scores in {[str(d / 'scores') for d in eval_dirs]}; run scripts/evaluate_ms2.py first.")
+    return pd.concat(frames, ignore_index=True), sources
 
 
 def seed_mean(scores: pd.DataFrame) -> pd.DataFrame:
@@ -137,16 +156,41 @@ def holm(p_values: list[float]) -> list[float]:
     return adjusted.tolist()
 
 
-def paired_test(per_dataset: pd.DataFrame, metric: str, a: str, b: str, dataset: str) -> dict:
-    """Wilcoxon signed-rank test of ``a`` vs ``b`` on the same test datasets of ``dataset``."""
+def paired_test(per_dataset: pd.DataFrame, metric: str, a: str, b: str, dataset: str,
+                rng: np.random.Generator | None = None) -> dict:
+    """Wilcoxon signed-rank test of ``a`` vs ``b`` on the same test datasets of ``dataset``.
+
+    Also the share of datasets where ``a`` is better and the median per-dataset ratio a/b with a 95%
+    bootstrap interval (if ``rng`` is given).
+    """
+    empty = {"p": np.nan, "n": 0, "a_better": np.nan, "ratio": np.nan, "ratio_ci": (np.nan, np.nan)}
     table = per_dataset[per_dataset.dataset == dataset].pivot(index="index", columns="method", values=metric)
     if a not in table or b not in table:
-        return {"p": np.nan, "n": 0, "a_better": np.nan}
+        return empty
     pair = table[[a, b]].dropna()
+    if not len(pair):
+        return empty
+    ratios = (pair[a] / pair[b]).replace([np.inf, -np.inf], np.nan).to_numpy()
+    ratio, low, high = median_ci(ratios, rng) if rng is not None else (float(np.nanmedian(ratios)), np.nan, np.nan)
+    result = {"n": len(pair), "a_better": float((pair[a] < pair[b]).mean()), "ratio": ratio, "ratio_ci": (low, high)}
     if len(pair) < 5 or np.allclose(pair[a], pair[b]):
-        return {"p": np.nan, "n": len(pair), "a_better": float((pair[a] < pair[b]).mean()) if len(pair) else np.nan}
-    return {"p": float(wilcoxon(pair[a], pair[b]).pvalue), "n": len(pair),
-            "a_better": float((pair[a] < pair[b]).mean())}
+        return {**result, "p": np.nan}
+    return {**result, "p": float(wilcoxon(pair[a], pair[b]).pvalue)}
+
+
+def per_seed_tables(scores: pd.DataFrame, a: str, b: str) -> dict[int, pd.DataFrame]:
+    """Per training seed of ``a``: a frame like ``seed_mean`` with ``a`` from that seed only and ``b``
+    from the same seed if ``b`` has it (Do vs. Dont: same prior datasets), else ``b``'s seed mean."""
+    keys = ["method", "dataset", "index"]
+    metrics = ["outcome_nmse", "cate_nmse", "ate_nmse"]
+    b_rows = scores[scores.method == b]
+    b_mean = b_rows.groupby(keys, as_index=False)[metrics].mean()
+    tables = {}
+    for seed in sorted(scores[scores.method == a].seed.unique()):
+        a_seed = scores[(scores.method == a) & (scores.seed == seed)][keys + metrics]
+        b_seed = b_rows[b_rows.seed == seed][keys + metrics] if seed in set(b_rows.seed) else b_mean
+        tables[int(seed)] = pd.concat([a_seed, b_seed], ignore_index=True)
+    return tables
 
 
 def seed_spread(scores: pd.DataFrame, metric: str) -> pd.DataFrame:
@@ -191,30 +235,70 @@ def results_table(per_dataset: pd.DataFrame, scores: pd.DataFrame, metric: str, 
     return numbers
 
 
-def significance_table(per_dataset: pd.DataFrame, comparisons: list[tuple[str, str, str]],
+def significance_table(per_dataset: pd.DataFrame, scores: pd.DataFrame, comparisons: list[tuple[str, str, str]],
                        datasets: list[str], out: Path, name: str) -> list[dict]:
-    """Paired Wilcoxon tests (``metric``, ``a``, ``b``) per dataset, Holm-corrected over the table."""
+    """Paired Wilcoxon tests (``metric``, ``a``, ``b``) per dataset, Holm-corrected over the datasets of
+    one comparison, with the per-seed check and the verdict of the "holds" rule (plan.md)."""
+    rng = np.random.default_rng(1)
     rows = []
     for metric, a, b in comparisons:
-        for dataset in datasets:
-            rows.append({"metric": metric, "a": a, "b": b, "dataset": dataset,
-                         **paired_test(per_dataset, metric, a, b, dataset)})
-    for row, p_holm in zip(rows, holm([r["p"] for r in rows]), strict=True):
-        row["p_holm"] = p_holm
-    lines = ["| Error | Comparison | Dataset | n | A better on | p (Holm) |", "|---|---|---|---|---|---|"]
+        block = [{"metric": metric, "a": a, "b": b, "dataset": d, **paired_test(per_dataset, metric, a, b, d, rng)}
+                 for d in datasets]
+        for row, p_holm in zip(block, holm([r["p"] for r in block]), strict=True):
+            row["p_holm"] = p_holm
+        seed_tables = per_seed_tables(scores, a, b)
+        agree = {r["dataset"]: 0 for r in block}
+        for table in seed_tables.values():
+            seed_block = [paired_test(table, metric, a, b, d) for d in datasets]
+            for row, test, p_holm in zip(block, seed_block, holm([t["p"] for t in seed_block]), strict=True):
+                same_side = np.isfinite(row["a_better"]) and (test["a_better"] > 0.5) == (row["a_better"] > 0.5)
+                agree[row["dataset"]] += int(bool(p_holm < 0.01) and same_side)
+        for row in block:
+            row["seeds_agree"], row["n_seeds"] = agree[row["dataset"]], len(seed_tables)
+            holds = row["p_holm"] < 0.01 and row["seeds_agree"] >= np.ceil(0.8 * max(1, row["n_seeds"]))
+            row["verdict"] = ("n/a" if not np.isfinite(row["p_holm"]) else
+                              ("A better" if row["a_better"] > 0.5 else "B better") if holds else "no clear difference")
+        rows += block
+    lines = ["| Error | Comparison (A vs B) | Dataset | n | A better on | ratio A/B [95% CI] | p (Holm) | seeds agree | verdict |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         share = f"{r['a_better']:.0%}" if np.isfinite(r["a_better"]) else "n/a"
+        ratio = f"{sig(r['ratio'])} [{sig(r['ratio_ci'][0])}, {sig(r['ratio_ci'][1])}]"
         lines.append(f"| {METRIC_NAMES[r['metric']]} | {SHORT[r['a']]} vs {SHORT[r['b']]} | {TITLES[r['dataset']]}"
-                     f" | {r['n']} | {share} | {sig(r['p_holm'])} |")
+                     f" | {r['n']} | {share} | {ratio} | {sig(r['p_holm'])} | {r['seeds_agree']}/{r['n_seeds']}"
+                     f" | {r['verdict']} |")
     (out / f"{name}.md").write_text("\n".join(lines) + "\n")
     return rows
 
 
-def cost_table(scores: pd.DataFrame, trained: dict[str, dict], eval_dir: Path, out: Path) -> dict:
+def budget_table(entries: list[tuple[str, Path]], datasets: list[str], out: Path, name: str) -> None:
+    """Budget and size runs (seed 0): Do-PFN's median errors and the median Do/Dont ratio per dataset."""
+    rng = np.random.default_rng(2)
+    lines = ["| Run | Dataset | Do-PFN outcome | Do-PFN CATE | Do/Dont outcome ratio [95% CI] | Do better on | p |",
+             "|---|---|---|---|---|---|---|"]
+    for label, eval_dir in entries:
+        if not (eval_dir / "scores").is_dir():
+            lines.append(f"| {label} | (no results in {eval_dir}) | | | | | |")
+            continue
+        scores, _ = load_scores([eval_dir])
+        per_dataset = seed_mean(scores)
+        for dataset in [d for d in datasets if d in set(scores.dataset)]:
+            do = per_dataset[(per_dataset.method == "do-pfn") & (per_dataset.dataset == dataset)]
+            test = paired_test(per_dataset, "outcome_nmse", "do-pfn", "dont-pfn", dataset, rng)
+            share = f"{test['a_better']:.0%}" if np.isfinite(test["a_better"]) else "n/a"
+            lines.append(f"| {label} | {TITLES[dataset]} | {sig(do.outcome_nmse.median())} | {sig(do.cate_nmse.median())}"
+                         f" | {sig(test['ratio'])} [{sig(test['ratio_ci'][0])}, {sig(test['ratio_ci'][1])}]"
+                         f" | {share} | {sig(test['p'])} |")
+    (out / f"{name}.md").write_text("\n".join(lines) + "\n")
+
+
+def cost_table(scores: pd.DataFrame, trained: dict[str, dict], sources: dict[str, Path], out: Path) -> dict:
     """Training time per model and inference time per test dataset per method."""
     devices = {}
-    for path in (eval_dir / "scores").glob("*.json"):
-        devices[path.stem.rsplit("-s", 1)[0]] = json.loads(path.read_text()).get("gpu") or "CPU"
+    for method, eval_dir in sources.items():
+        for path in (eval_dir / "scores").glob(f"{method}-s*.json"):
+            if path.stem.rsplit("-s", 1)[0] == method:
+                devices[method] = json.loads(path.read_text()).get("gpu") or "CPU"
     lines = ["| Method | Training | Inference per dataset (median) | Hardware |", "|---|---|---|---|"]
     cost = {}
     for method in CATE_METHODS:
@@ -304,11 +388,13 @@ def load_predictions(eval_dir: Path, method: str, seed: int, dataset: str) -> li
     return np.split(data["y_in"], np.cumsum(data["lengths"])[:-1])
 
 
-def plot_cases(scores: pd.DataFrame, eval_dir: Path, out: Path, method: str = "do-pfn", seed: int = 0) -> list[dict]:
-    """Best, median and worst case-study dataset of our model (by CATE error), with its predictions."""
-    own = scores[(scores.method == method) & (scores.seed == seed) & scores.dataset.isin(CASES)]
+def plot_cases(per_dataset: pd.DataFrame, scores: pd.DataFrame, sources: dict[str, Path], out: Path,
+               method: str = "do-pfn", seed: int = 0) -> list[dict]:
+    """Best, median and worst case-study dataset of our model by its seed-mean CATE error, with the
+    predicted outcomes of training seed ``seed``."""
+    own = per_dataset[(per_dataset.method == method) & per_dataset.dataset.isin(CASES)]
     own = own.dropna(subset=["cate_nmse"]).sort_values("cate_nmse").reset_index(drop=True)
-    if own.empty:
+    if own.empty or method not in sources:
         return []
     picks = {"best": own.iloc[0], "median": own.iloc[len(own) // 2], "worst": own.iloc[-1]}
     samples, overlays, names, info = [], [], [], []
@@ -316,14 +402,37 @@ def plot_cases(scores: pd.DataFrame, eval_dir: Path, out: Path, method: str = "d
         dataset, index = row.dataset, int(row["index"])
         sample = list(test_datasets(dataset, n_datasets=index + 1))[index]
         samples.append(sample)
-        overlays.append(load_predictions(eval_dir, method, seed, dataset)[index])
+        overlays.append(load_predictions(sources[method], method, seed, dataset)[index])
         names.append(f"{label}: {TITLES[dataset]} #{index} (CATE NMSE {sig(row.cate_nmse)})")
         info.append({"case": label, "dataset": dataset, "index": index, "cate_nmse": float(row.cate_nmse),
-                     "outcome_nmse": float(row.outcome_nmse), "n_ob": int(row.n_ob),
+                     "outcome_nmse": float(row.outcome_nmse), "n_ob": len(sample.y_ob),
                      "treated_share": float(sample.X_ob[:, 0].float().mean())})
     fig = show(samples, predictions=overlays, names=names)
     save(fig, out, "fig_cases")
     return info
+
+
+def plot_prior_ratio(per_dataset: pd.DataFrame, other: pd.DataFrame, labels: tuple[str, str], out: Path) -> None:
+    """Median per-dataset ratio Do-PFN / Dont-PFN (outcome error) per case study, for two priors."""
+    rng = np.random.default_rng(3)
+    cases = [c for c in CASES if c in set(per_dataset.dataset) and c in set(other.dataset)]
+    fig, ax = plt.subplots(figsize=(7, 3.2), layout="constrained")
+    # Colours of the priors, not of the methods (the method colours would suggest Do vs. Dont).
+    for offset, frame, label, color in ((-0.12, per_dataset, labels[0], "#000000"),
+                                        (0.12, other, labels[1], "#999999")):
+        tests = [paired_test(frame, "outcome_nmse", "do-pfn", "dont-pfn", c, rng) for c in cases]
+        x = np.arange(len(cases)) + offset
+        ratio = np.array([t["ratio"] for t in tests])
+        low, high = (np.array([t["ratio_ci"][i] for t in tests]) for i in (0, 1))
+        ax.errorbar(x, ratio, yerr=[ratio - low, high - ratio], fmt="o", color=color, capsize=3, label=label)
+    ax.axhline(1, color="black", linewidth=0.8)
+    ax.set(yscale="log", xticks=range(len(cases)),
+           ylabel="Do-PFN / Dont-PFN\n(outcome error, median ratio)")
+    ax.set_xticklabels([TITLES[c] for c in cases], rotation=20, ha="right", fontsize=8)
+    ax.legend(frameon=False, fontsize=8)
+    ax.grid(axis="y", alpha=0.2)
+    ax.spines[["top", "right"]].set_visible(False)
+    save(fig, out, "fig_prior_ratio")
 
 
 # --- Setup sheet (requirement L1: numbers in the report come from here, not typed by hand) -------
@@ -378,7 +487,14 @@ def main() -> None:
     """Create all ms2 report material."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", type=Path, default=ROOT / "configs/eval/ms2.yaml")
-    parser.add_argument("--eval-dir", type=Path, default=Path("outputs/eval/ms2"))
+    parser.add_argument("--eval-dir", type=Path, nargs="+", default=[Path("outputs/eval/ms2")],
+                        help="Result folders; a method is taken from the first folder that has it.")
+    parser.add_argument("--compare-eval-dir", type=Path, default=None,
+                        help="Do/Dont results on the other prior, for the ratio figure (fig_prior_ratio).")
+    parser.add_argument("--labels", nargs=2, default=["this prior", "other prior"],
+                        help="Legend labels of --eval-dir and --compare-eval-dir in fig_prior_ratio.")
+    parser.add_argument("--budget", action="append", default=[], metavar="LABEL=DIR",
+                        help="Budget or size run (seed 0) for tab_budget, e.g. '1.1M 100k=outputs/eval/budget-ours-small-100k'.")
     parser.add_argument("--train-dir", type=Path, default=Path("outputs/train"))
     parser.add_argument("--out", type=Path, default=ROOT / "docs/milestones/ms2/report")
     parser.add_argument("--no-cases", action="store_true", help="Skip the best/median/worst figure (needs the data).")
@@ -386,9 +502,10 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     config = yaml.safe_load(args.config.read_text())
 
-    scores = load_scores(args.eval_dir)
+    scores, sources = load_scores(args.eval_dir)
     per_dataset = seed_mean(scores)
-    available = set(scores.dataset)
+    # Test sets of our model only (the baselines' folder may hold the other prior's test set too).
+    available = set(scores[scores.method == "do-pfn"].dataset) or set(scores.dataset)
     datasets = [d for d in ("prior", "prior_authors", *CASES) if d in available]
     cases = [d for d in CASES if d in available]
     trained = runs(args.train_dir)
@@ -402,17 +519,23 @@ def main() -> None:
     plot_seed_spread(scores, datasets, args.out)
     if trained:
         plot_training(trained, args.out)
-    cases_info = [] if args.no_cases else plot_cases(scores, args.eval_dir, args.out)
+    cases_info = [] if args.no_cases else plot_cases(per_dataset, scores, sources, args.out)
+    if args.compare_eval_dir:
+        plot_prior_ratio(per_dataset, seed_mean(load_scores([args.compare_eval_dir])[0]), tuple(args.labels), args.out)
+    if args.budget:
+        budget_table([(entry.split("=", 1)[0], Path(entry.split("=", 1)[1])) for entry in args.budget],
+                     ["prior", "prior_authors", *CASES],
+                     args.out, "tab_budget")
 
     outcome = results_table(per_dataset, scores, "outcome_nmse", OUTCOME_METHODS, datasets, args.out, "tab_outcome")
     results_table(per_dataset, scores, "cate_nmse", CATE_METHODS, datasets, args.out, "tab_cate")
     results_table(per_dataset, scores, "ate_nmse", CATE_METHODS, datasets, args.out, "tab_ate")
-    tests = significance_table(per_dataset, [
+    tests = significance_table(per_dataset, scores, [
         ("outcome_nmse", "do-pfn", "dont-pfn"), ("outcome_nmse", "do-pfn", "s-learner"),
         ("cate_nmse", "do-pfn", "dont-pfn"), ("cate_nmse", "do-pfn", "s-learner"),
         ("cate_nmse", "do-pfn", "t-learner"),
     ], datasets, args.out, "tab_significance")
-    cost_table(scores, trained, args.eval_dir, args.out)
+    cost_table(scores, trained, sources, args.out)
     sheet = setup_sheet(trained, config, scores, args.out)
 
     key = []
@@ -436,13 +559,17 @@ def main() -> None:
                     "study with a hidden confounder (R4, D13).",
         "fig_seed_spread": "Median outcome error of each training seed (R5).",
         "fig_training": "Validation NLL of all Do-PFN and Dont-PFN runs, each on its own training target.",
-        "fig_cases": "Best, median and worst case-study dataset of Do-PFN (seed 0) by CATE error, with its "
+        "fig_prior_ratio": "Median per-dataset ratio of the outcome errors Do-PFN / Dont-PFN with 95% interval, "
+                           "per case study, on both priors (below 1: Do-PFN better).",
+        "fig_cases": "Best, median and worst case-study dataset of Do-PFN (seed-mean CATE error), with the seed-0 "
                      "predicted interventional outcomes (R6).",
     }, {
         "tab_outcome.md/.tex": "Outcome NMSE: median [95% CI] ± seed std (R1, R3).",
         "tab_cate.md/.tex": "CATE NMSE, same format (R4).",
         "tab_ate.md/.tex": "ATE NMSE, same format.",
-        "tab_significance.md": "Paired Wilcoxon tests over datasets, Holm-corrected (R5).",
+        "tab_significance.md": "Paired Wilcoxon tests over datasets, Holm-corrected per comparison; ratio A/B, "
+                               "seeds agreeing and the verdict of the 'holds' rule (R5, G3).",
+        "tab_budget.md": "Budget and size runs (seed 0): Do-PFN errors and Do/Dont ratio (Methodology).",
         "tab_cost.md": "Training and inference cost (discussion).",
         "setup.json": "Setup numbers from configs, checkpoints and logs (L1).",
     }, key)

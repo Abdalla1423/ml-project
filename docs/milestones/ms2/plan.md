@@ -43,8 +43,8 @@ prior differs). Budget, size and paper-recipe runs go to Methodology / Discussio
 - **G2 / R4:** CATE NMSE per case study, all methods; the six case studies without a hidden
   confounder grouped apart from Unobserved Confounder (D13).
 - **Numbers per comparison:** median [95% bootstrap CI] ± seed std; share of datasets where Do-PFN
-  is better; median per-dataset ratio. Paired Wilcoxon over datasets, Holm over the seven case
-  studies (D12).
+  is better; median per-dataset ratio with a 95% bootstrap interval. Paired Wilcoxon over datasets,
+  Holm over the datasets of one comparison (seven case studies and the prior test set; D12).
 - **"Holds" rule (fixed before all seeds are in):** a difference counts if p_Holm < 0.01 and the
   same direction holds in at least 4 of 5 seeds (the test run per seed). "No difference" (Common
   Effect) is reported as the ratio with its 95% interval, not as p > 0.05.

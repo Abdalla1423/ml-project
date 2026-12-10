@@ -27,7 +27,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | I6 Same setup | done | `test_ms2_configs_differ_only_in_target` (both priors), `test_dont_pfn_sees_the_same_data_as_do_pfn`; the training logs of the cluster runs print identical configs except `target` and `out_dir`. |
 | I7 Cluster, no notebooks | done | Test suite on Hydra: 86 passed (`logs/test-5443879.out`), 89 passed in the TabPFN container (`logs/test-tabpfn-5443880.out`); ms2 evaluation ran on Hydra; `git ls-files '*.ipynb'` empty. Rerun on the submitted commit (S2). |
 | R1 Metrics | code done | `dopfn.evaluation.metrics.dataset_scores` (all errors / squared range of the true interventional outcomes, ATE with the same normalization); per-dataset CSVs from `scripts/evaluate_ms2.py`. |
-| R2 Baselines | mostly | S-/T-learner (3 seeds), group means, authors' model: all 700 case-study datasets + our prior test set, done. Missing: baselines on the authors' prior test set (job 5446170, waiting for a node); `make_ms2_report.py` reads only one eval folder, so it cannot yet put the authors'-prior Do/Dont runs next to the baselines (code change needed). |
+| R2 Baselines | mostly | S-/T-learner (3 seeds), group means, authors' model: all 700 case-study datasets + our prior test set, done. Missing: baselines on the authors' prior test set (job 5446170, waiting for a node); `make_ms2_report.py` now combines folders (`--eval-dir outputs/eval/ms2-authors outputs/eval/ms2`, first folder wins per method). |
 | R3 Do vs. Dont figure | open | `fig_do_vs_dont` in `make_ms2_report.py`; not generated yet (waits for all seeds and the change in R2). |
 | R4 CATE grouped | open | `fig_cate`, Unobserved Confounder marked as the only hidden confounder (D13); not generated yet. |
 | R5 Variance | open | Seeds: our prior Do 5/5, Dont 1/5 evaluated; authors' prior Do 2/5, Dont 1/5 evaluated, rest training (done ~23:30). Wilcoxon + Holm and seed std in `make_ms2_report.py` (D12). |
@@ -65,6 +65,12 @@ Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
+
+- 2026-12-10 (B): Paper-recipe timing: 0.18 s/step on an A100, about 13.5 h per run; Do and Dont
+  queued. `make_ms2_report.py` follows the analysis plan: several result folders, ratio with 95%
+  interval, Holm per comparison, per-seed check and "holds" verdict (`tab_significance`), Do/Dont
+  ratio on both priors (`fig_prior_ratio`, `--compare-eval-dir`), budget/size table (`--budget`),
+  best/median/worst by seed-mean error; tested on the results so far (`tests/test_ms2_report.py`).
 
 - 2026-12-10 (B): Analysis plan agreed (`plan.md`, "Analysis plan"; D12, D15 agreed). Dont-PFN
   partners added for the 100k and 7.35M budget runs (`configs/train/budget/*_dont.yaml`). Paper
