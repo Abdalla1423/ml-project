@@ -43,7 +43,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
 | S4, S5 | open | Tag `ms2`, ISIS. |
 
-## Run tracker (updated 2026-12-10, 18:05; cluster state from `squeue` and `outputs/health/notes.log`)
+## Run tracker (updated 2026-12-10, 18:55; cluster state from `squeue` and `outputs/health/notes.log`)
 
 | Runs | State | Expected |
 |---|---|---|
@@ -55,14 +55,14 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Baselines on the authors' prior test set | queued (7d, waiting for a node) | open; move if it stays stuck |
 | Budget 100k, Do + Dont, both priors (seed 0) | Do running on both; Dont queued | 02:00-03:00 |
 | Size 7.35M at 30k, Do + Dont, both priors (seed 0) | authors' Do running; the rest queued | 00:30-03:00 |
-| Paper recipe: timing test | queued (2h, 20 min) | tonight |
-| Paper recipe: Do + Dont (seed 0) | after the timing test | 12-12 to 12-14 (to be measured) |
+| Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
+| Paper recipe: Do + Dont (seed 0) | queued: Do on 2d after the 100k Dont run, Dont on 5h in 4 chained pieces; eval chained (`configs/eval/paper.yaml`) | 12-11 afternoon/evening |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 `outputs/health/notes.log` on Hydra.
 
 **Next joint review (Abdalla + B): 2026-12-11 morning.** All result runs, budget and size pairs
-evaluated: G1/G2 per prior, does budget or size change the finding, paper-recipe step time.
+evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
