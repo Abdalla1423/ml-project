@@ -14,7 +14,7 @@ on the authors' prior test set `ms2_baselines_prior_authors.yaml`.
 
 **Evidence for the Methodology section only (seed 0):** 4000-step pilots (below), 100k steps
 (1.1M, Do-PFN **and Dont-PFN**, added 2026-12-10 because the finding is the comparison, not
-Do-PFN's error alone) and 7.35M parameters at 30k steps (bf16, Do-PFN), both priors
+Do-PFN's error alone) and 7.35M parameters at 30k steps (bf16, Do-PFN and Dont-PFN), both priors
 (`configs/train/budget/`). Question they answer: would more steps or a bigger model change the
 qualitative findings? Not used for the main tables.
 

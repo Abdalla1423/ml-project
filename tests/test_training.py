@@ -60,8 +60,8 @@ def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
 
 
 def test_budget_dont_pfn_configs_differ_only_in_target() -> None:  # req ms2 I6, budget runs (plan.md)
-    for prior in ("ours", "authors"):
-        do, dont = (load_yaml(REPO_ROOT / f"configs/train/budget/{prior}_small_100k{s}.yaml") for s in ("", "_dont"))
+    for run in ("ours_small_100k", "authors_small_100k", "ours_large_30k", "authors_large_30k"):
+        do, dont = (load_yaml(REPO_ROOT / f"configs/train/budget/{run}{s}.yaml") for s in ("", "_dont"))
         assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
         do["train"].pop("out_dir"), dont["train"].pop("out_dir")
         assert do == dont
