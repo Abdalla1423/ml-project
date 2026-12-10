@@ -59,6 +59,14 @@ def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
     assert configs[""] == configs["_authors"]
 
 
+def test_budget_dont_pfn_configs_differ_only_in_target() -> None:  # req ms2 I6, budget runs (plan.md)
+    for prior in ("ours", "authors"):
+        do, dont = (load_yaml(REPO_ROOT / f"configs/train/budget/{prior}_small_100k{s}.yaml") for s in ("", "_dont"))
+        assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
+        do["train"].pop("out_dir"), dont["train"].pop("out_dir")
+        assert do == dont
+
+
 def test_dont_pfn_sees_the_same_data_as_do_pfn() -> None:  # req ms2 I6
     """Same datasets for both models; only the query rows' (treatment, outcome) pair differs.
 

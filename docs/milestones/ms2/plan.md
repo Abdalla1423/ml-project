@@ -13,9 +13,10 @@ Baselines (S-/T-learner with TabPFN v2, group means, the authors' model): `confi
 on the authors' prior test set `ms2_baselines_prior_authors.yaml`.
 
 **Evidence for the Methodology section only (seed 0):** 4000-step pilots (below), 100k steps
-(1.1M) and 7.35M parameters at 30k steps (bf16), both priors (`configs/train/budget/`). Question
-they answer: would more steps or a bigger model change the qualitative findings? Not used for the
-main tables.
+(1.1M, Do-PFN **and Dont-PFN**, added 2026-12-10 because the finding is the comparison, not
+Do-PFN's error alone) and 7.35M parameters at 30k steps (bf16, Do-PFN), both priors
+(`configs/train/budget/`). Question they answer: would more steps or a bigger model change the
+qualitative findings? Not used for the main tables.
 
 **Dropped:** large-model result runs, learning-rate / warmup sweeps. **Candidate second step**
 (after the result runs and report material): one run with the authors' training recipe on the
