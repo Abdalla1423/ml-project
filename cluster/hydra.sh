@@ -7,12 +7,12 @@
 #   bash cluster/hydra.sh data           # case studies -> /home/space/datasets/dopfn_case_studies
 #   bash cluster/hydra.sh artifacts      # the authors' Do-PFN weights -> Do-PFN/artifacts (no job)
 #   bash cluster/hydra.sh smoke          # 10-minute training test on a GPU
-#   bash cluster/hydra.sh train [--long] [--name NAME] [--cpus N] [--seed N] [config]  # training
-#                                        # (2 h job, --long: 5 h); again = continue; --name = separate
+#   bash cluster/hydra.sh train [--long|--partition P] [--name NAME] [--cpus N] [--seed N] [config]
+#                                        # (2 h job; --long: 5 h; P: 2h/5h/2d/7d); again = continue; --name = separate
 #                                        # run in outputs/train/NAME; --cpus = CPU cores (default 8);
 #                                        # --seed = override the config seed (data and init)
 #   bash cluster/hydra.sh evaluate [--name NAME]  # trained model vs. baselines -> outputs/eval/NAME
-#   bash cluster/hydra.sh evaluate-ms2 [METHOD...]  # ms2: all methods/seeds -> outputs/eval/ms2
+#   bash cluster/hydra.sh evaluate-ms2 [--partition P|--cpu] [METHOD...]  # ms2 -> outputs/eval/ms2
 #   bash cluster/hydra.sh status         # your jobs and the end of the newest log
 #
 # Every step submits a SLURM job and returns immediately; `status` shows how it is going.
@@ -32,6 +32,17 @@ DO_PFN_COMMIT=90d67433b43c4d52d752dc336070f525ff856e0b  # same as our copy, docs
 # Course accounts (pml) may not use gpu-2h, gpu-5h, ...; they have their own gpu-teaching-* partitions.
 # A job in a partition that denies the account stays pending forever with reason PartitionConfig.
 GPU=${DOPFN_GPU_PARTITIONS:-gpu-teaching}
+# Each of these partitions has its own limit of running jobs per user (2h: 2, 5h: 2, 2d: 1, 7d: 1),
+# so spreading runs over them runs more at once. Sets $partition and $minutes (stop 15 min early).
+use_partition() {
+    case "$1" in
+    2h) partition=$GPU-2h minutes=105 ;;
+    5h) partition=$GPU-5h minutes=285 ;;
+    2d) partition=$GPU-2d minutes=2865 ;;
+    7d) partition=$GPU-7d minutes=10065 ;;
+    *) echo "--partition needs 2h, 5h, 2d or 7d" >&2; exit 1 ;;
+    esac
+}
 mkdir -p logs
 
 for tool in sbatch squeue; do
@@ -164,15 +175,16 @@ train)
     # so it can run next to another one.
     # --cpus N: CPU cores to request (default 8).
     # --seed N: override the config seed (ms2: several seeds per model, each with its own --name).
-    partition=$GPU-2h
-    minutes=105
+    # --partition 2h|5h|2d|7d: time limit / partition (--long = 5h), see use_partition.
+    use_partition 2h
     config=configs/train/default.yaml
     name=default
     cpus=8
     seed_args=""
     while [[ $# -gt 0 ]]; do
         case "$1" in
-        --long) partition=$GPU-5h minutes=285 ;;
+        --long) use_partition 5h ;;
+        --partition) use_partition "${2:-}"; shift ;;
         --name)
             name=${2:-}
             [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "--name needs a name of letters, digits, - or _" >&2; exit 1; }
@@ -249,16 +261,29 @@ evaluate-ms2)
     # done and Do-PFN / Dont-PFN seeds without a checkpoint, so run it again after more training.
     [[ -f "$TABPFN_SIF" ]] || { echo "No container at $TABPFN_SIF. Run 'bash cluster/hydra.sh setup --tabpfn' first." >&2; exit 1; }
     [[ -f Do-PFN/artifacts/dopfn_model.pkl ]] || { echo "No Do-PFN weights. Run 'bash cluster/hydra.sh artifacts' first." >&2; exit 1; }
-    methods=("$@")
+    # --partition 2h|5h|2d|7d (default 2h); --cpu: a CPU node (enough for group-means and
+    # do-pfn-authors, which runs on the CPU anyway).
+    use_partition 2h
+    methods=()
+    slurm_gpu=(--gpus-per-node=1) device=cuda nv=--nv
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        --partition) use_partition "${2:-}"; shift ;;
+        --cpu) partition=cpu-2h slurm_gpu=() device=cpu nv="" ;;
+        -*) echo "Unknown option: $1" >&2; exit 1 ;;
+        *) methods+=("$1") ;;
+        esac
+        shift
+    done
     job_name=evaluate-ms2
     [[ ${#methods[@]} -eq 0 ]] || job_name=evaluate-ms2-$(IFS=-; echo "${methods[*]}")
     method_args=""
     [[ ${#methods[@]} -eq 0 ]] || method_args="--methods ${methods[*]}"
-    submit "$job_name" --partition=$GPU-2h --gpus-per-node=1 --ntasks-per-node=4 <<EOF
+    submit "$job_name" --partition="$partition" ${slurm_gpu[@]+"${slurm_gpu[@]}"} --ntasks-per-node=4 <<EOF
 $header
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
-apptainer exec --nv "$TABPFN_SIF" python scripts/evaluate_ms2.py --config configs/eval/ms2.yaml \\
-    --device cuda $method_args
+nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
+apptainer exec $nv "$TABPFN_SIF" python scripts/evaluate_ms2.py --config configs/eval/ms2.yaml \\
+    --device $device $method_args
 echo "ms2 evaluation done: outputs/eval/ms2"
 EOF
     ;;
