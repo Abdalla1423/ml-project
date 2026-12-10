@@ -171,3 +171,53 @@ part is redone if the prior changes. About 1-2 h.
 - Gaps in the authors' code (paper notes) mean "the authors' prior" is our closest reconstruction,
   not their exact training data. The report says so.
 - 4000-step pilots favour fast learners; the decision on size is therefore conservative.
+
+## Pilot result and budget runs (2026-12-10)
+
+### Pilot result (4000 steps, seed 0, 700 case-study datasets)
+
+- **Prior (rule 1):** the authors' prior is not "clearly better" by the fixed rule (Do-PFN, authors'
+  prior vs. ours: median CATE ratio 0.84, Wilcoxon p = 0.04). Mixed per case: 5-6x lower error on
+  Back-Door and Front-Door, 2-3x higher on Observed Mediator and Unobserved Confounder.
+- **Do vs. Dont:** only the authors' prior reproduces the paper's result (Do-PFN better on all seven
+  case studies, median ratio 0.04, p ~ 1e-96). On our prior the fixed Dont-PFN is better than
+  Do-PFN (ratio 1.6).
+- **More confounding in our prior** (`confounder_prob` 0.8): no effect (ratio 1.03, p = 0.7).
+- Decision (team): main runs on **both** priors, both sizes, Do and Dont. The report states that
+  the fixed rule picked our prior and why both are shown.
+
+### Re-check of the training setup
+
+1. **Learning-rate decay.** The schedule is linear warmup, then cosine decay to 0 at the last step
+   (`loop.py`, `_lr_factor`). The flat end of the 30k validation curves (25k-30k: -0.0005) is where
+   the learning rate falls from 2e-5 to 0; it does not show saturation. While the learning rate was
+   high the loss still fell by about 0.002 per 1000 steps. Only finished runs of different lengths
+   show what more steps bring. First evidence on the case studies (our prior, Do-PFN, median CATE
+   NMSE): 4k (seed 0) vs. 30k (seed 1): prior test set 0.0009 -> 0.0006, Observed Confounder
+   0.022 -> 0.014, Observed Mediator 0.0013 -> 0.0007.
+2. **Context size.** We train with 50-1000 context rows; 30-50% of the case-study datasets have
+   more (up to 1750). Checked: errors do not rise above 1000 rows (median CATE NMSE, >1000 vs.
+   501-1000: ratio 0.64-0.80 for our models, 0.60 for the authors' model trained on 2200 rows).
+   Kept at 1000 (memory, time).
+3. **Learning rate.** Authors: 8.5e-5 at batch 4; linearly scaled to batch 16: 3.4e-4. Our 3e-4
+   fits; no sweep.
+4. **Mixed precision.** The authors trained in mixed precision (`train_mixed_precision`); we used
+   float32. New option `train.mixed_precision` (bf16 autocast). Checked against the float32 pilots
+   of the 7.35M model (speed, memory, errors) before it is used.
+5. **Memory.** The 7.35M model on our prior (up to ~30 columns) does not fit into 80 GB in float32;
+   `train.activation_checkpointing` (same gradients, about a third slower) or bf16.
+6. **For the report:** the small model has 1000 output bins, the large one 100 (authors), so the
+   size comparison also changes the bins. The authors' prior has extreme outliers in its validation
+   set (mean errors in the hundreds, medians fine): report medians and distributions.
+
+### Budget runs (Do-PFN, seed 0)
+
+| Size | Budgets | New runs |
+|---|---|---|
+| 1.1M | 4k (pilot), 30k (main runs, 5 seeds), 100k (new) | `configs/train/budget/*_small_100k.yaml`, both priors |
+| 7.35M | 4k (pilot), 30k (new, after the bf16 check) | both priors |
+
+The 30k seeds give the spread between seeds. Guideline (not a strict cut-off): a longer budget is
+worth it if it lowers the median case-study CATE error clearly (about 20% or more) and by more than
+the seed spread, on most case studies. We look at the results together before the main runs; the
+deadline sets how far the main runs can go (large model: 3 seeds before fewer steps).
