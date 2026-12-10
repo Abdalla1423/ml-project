@@ -5,11 +5,13 @@ import typing as tp
 import torch
 from torch import nn
 import torch.nn.functional as F
+# MODIFIED (dopfn replication): `Optional` from `typing`; newer torch versions no longer re-export it
+# from torch.nn.modules.transformer.
+from typing import Optional
 from torch.nn.modules.transformer import (
     _get_activation_fn,
     Module,
     Tensor,
-    Optional,
     MultiheadAttention,
     Linear,
     Dropout,

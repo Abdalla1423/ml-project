@@ -18,7 +18,9 @@ has a license file; all credit goes to the authors.
 - `Do-PFN-prior/workdir/`: two 60 MB training checkpoints and TensorBoard logs. Our choice, for
   size (our `.gitignore` also ignores `*.pth`); we train our own models.
 - `Do-PFN/artifacts/`: the pretrained Do-PFN model (108 MB). Our choice, for size (GitHub warns
-  above 50 MB per file). Needed later for comparisons: keep it on the cluster.
+  above 50 MB per file). ms2 uses it as a reference (`dopfn.baselines.AuthorsDoPFN`): `bash
+  cluster/hydra.sh artifacts` downloads it from the commit above into `Do-PFN/artifacts/`
+  (gitignored).
 - `Do-PFN/data/`: the case studies (67 MB) and semi-real datasets. The sheet asks for data in
   `/home/space/datasets/<dataset>` on the cluster; converted case studies go there (main `README.md`).
 - Git history and `__pycache__/` folders.
@@ -38,5 +40,8 @@ Every change is marked with `MODIFIED (dopfn replication)` in the code, or liste
   instead of being imported from TFM-Playground, so the prior does not depend on TFM-Playground.
 - `Do-PFN-prior/dopfnprior/configs/tabicl_activations.py`: one docstring made a raw string, to remove
   a `SyntaxWarning: invalid escape sequence`.
+- `Do-PFN/model/layer.py`: `Optional` imported from `typing` instead of
+  `torch.nn.modules.transformer`, which newer torch versions no longer re-export (ms2: run the
+  authors' `DoPFNRegressor`).
 
 Our own extensions (treatment node, do(t), ground-truth CATE) are in `src/dopfn/data/`, not here.

@@ -5,6 +5,15 @@ Reference requirement IDs from `requirements.md` (e.g. I1, R3).
 
 ## Log
 
+- 2026-12-10 (B): Baselines for R2. `SLearner` / `TLearner` (`dopfn.baselines.metalearners`) with
+  TabPFN (v2) via `tabpfn==2.0.9` (D11); `AuthorsDoPFN` (`dopfn.baselines.reference`) wraps the
+  authors' `DoPFNRegressor` (weights via `hydra.sh artifacts`; one import in `Do-PFN/model/layer.py`
+  fixed for newer torch, see `docs/third-party.md`). All checked locally with real TabPFN and the
+  real weights (`tests/test_baselines.py`). Cluster: account `pml14` set up (repo clone, containers);
+  the container build failed because of `APPTAINER_BINDPATH` and is fixed; separate TabPFN container
+  (`setup --tabpfn`, `test --tabpfn`). Next: tests on the cluster, first Do-PFN / Dont-PFN runs,
+  `train_apply`.
+
 - 2026-12-10 (B): Dont-PFN set up (I6). `configs/train/do_pfn.yaml` and `dont_pfn.yaml` are the
   ms1 default config (30000 steps) and differ only in `train.target` and `out_dir`, checked by
   `test_ms2_configs_differ_only_in_target`. With the same seed both models see exactly the same prior

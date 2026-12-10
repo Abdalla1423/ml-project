@@ -3,8 +3,9 @@
 #
 #   bash cluster/hydra.sh setup [--tabpfn]  # once: build the container (CPU job, ~15 min);
 #                                        # --tabpfn: TabPFN container for the ms2 baselines
-#   bash cluster/hydra.sh test           # run pytest on a CPU node (max 15 min)
+#   bash cluster/hydra.sh test [--tabpfn]  # run pytest on a CPU node (max 15 min)
 #   bash cluster/hydra.sh data           # case studies -> /home/space/datasets/dopfn_case_studies
+#   bash cluster/hydra.sh artifacts      # the authors' Do-PFN weights -> Do-PFN/artifacts (no job)
 #   bash cluster/hydra.sh smoke          # 10-minute training test on a GPU
 #   bash cluster/hydra.sh train [--long] [--name NAME] [--cpus N] [--seed N] [config]  # training
 #                                        # (2 h job, --long: 5 h); again = continue; --name = separate
@@ -26,6 +27,7 @@ TABPFN_SIF=${DOPFN_TABPFN_SIF:-$HOME/containers/dopfn-tabpfn.sif}
 export DOPFN_CASE_STUDY_ROOT=${DOPFN_CASE_STUDY_ROOT:-/home/space/datasets/dopfn_case_studies}
 export PYTHONPATH="$PWD/src:$PWD/Do-PFN-prior"
 DO_PFN_URL=https://github.com/jr2021/Do-PFN
+DO_PFN_COMMIT=90d67433b43c4d52d752dc336070f525ff856e0b  # same as our copy, docs/third-party.md
 # Course accounts (pml) may not use gpu-2h, gpu-5h, ...; they have their own gpu-teaching-* partitions.
 # A job in a partition that denies the account stays pending forever with reason PartitionConfig.
 GPU=${DOPFN_GPU_PARTITIONS:-gpu-teaching}
@@ -39,7 +41,7 @@ for tool in sbatch squeue; do
 done
 
 usage() {
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -78,6 +80,22 @@ cmd=${1:-}
 shift
 
 case "$cmd" in
+artifacts)
+    # The authors' pre-trained Do-PFN (ms2 reference, ~110 MB). Runs here on the login node.
+    if [[ -f Do-PFN/artifacts/dopfn_model.pkl ]]; then
+        echo "Do-PFN weights already in Do-PFN/artifacts."
+        exit 0
+    fi
+    src=$(mktemp -d /tmp/dopfn-artifacts-XXXX)
+    git clone --quiet --filter=blob:none --no-checkout "$DO_PFN_URL" "$src"
+    git -C "$src" sparse-checkout set artifacts
+    git -C "$src" checkout --quiet "$DO_PFN_COMMIT"
+    mkdir -p Do-PFN/artifacts
+    cp "$src"/artifacts/*.pkl "$src"/artifacts/*.cpkt Do-PFN/artifacts/
+    rm -rf "$src"
+    echo "Do-PFN weights ready in Do-PFN/artifacts."
+    ;;
+
 setup)
     image=$SIF def=cluster/dopfn.def job_name=setup
     if [[ "${1:-}" == --tabpfn ]]; then
@@ -100,10 +118,14 @@ EOF
     ;;
 
 test)
-    need_container
-    submit test --partition=cpu-test --ntasks-per-node=4 <<EOF
+    # --tabpfn: run the tests in the TabPFN container (also covers the S-/T-learner and the
+    # authors' Do-PFN, which are skipped in the main container).
+    image=$SIF job_name=test
+    if [[ "${1:-}" == --tabpfn ]]; then image=$TABPFN_SIF job_name=test-tabpfn; fi
+    [[ -f "$image" ]] || { echo "No container at $image yet. Run 'bash cluster/hydra.sh setup ${1:-}' first." >&2; exit 1; }
+    submit "$job_name" --partition=cpu-test --ntasks-per-node=4 <<EOF
 $header
-apptainer exec "$SIF" python -m pytest -q -rs
+apptainer exec "$image" python -m pytest -q -rs
 EOF
     ;;
 

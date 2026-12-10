@@ -91,3 +91,18 @@ def test_learners_with_tabpfn(learner: type) -> None:  # req ms2 R2, D11; needs 
     cate = model.predict_cate(X[:20])
     assert cate.shape == (20,) and np.isfinite(cate).all()
     assert np.mean((cate - (1 + X[:20, 1])) ** 2) < 0.5
+
+
+def test_authors_do_pfn_reference() -> None:  # req ms2 R2; needs the authors' weights (Do-PFN/artifacts)
+    from dopfn.baselines.reference import AuthorsDoPFN, artifacts_available
+
+    if not artifacts_available():
+        pytest.skip("Do-PFN weights not available (bash cluster/hydra.sh artifacts)")
+    pytest.importorskip("einops")
+    X, y = _linear_data(lambda x: 1 + x, n=150)
+    X_query = X[100:].copy()
+    model = AuthorsDoPFN().fit(X[:100], y[:100])
+    cate, outcome = model.predict_cate(X_query), model.predict(X_query)
+    np.testing.assert_array_equal(X_query, X[100:])  # the authors' predict_cate mutates; ours must not
+    assert cate.shape == outcome.shape == (50,) and np.isfinite(cate).all()
+    assert np.mean((outcome - y[100:]) ** 2) < np.var(y[100:])

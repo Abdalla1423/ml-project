@@ -130,8 +130,13 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
 - **Question:** The sheet asks for the pre-trained TabPFN (v2) as base learner of the S- and
   T-learner, as in the paper. Which `tabpfn` package version gives the v2 weights, how are the
   weights downloaded on the cluster (internet access, licence or token), and where are they stored?
-- **Proposal:** to be filled in after checking on the cluster. Pin the version in `pyproject.toml`
-  as an optional dependency group; store the weights next to the datasets, outside git.
+- **Proposal (implemented 2026-12-10):** `tabpfn==2.0.9` (optional group `tabpfn` in
+  `pyproject.toml`). Checked in the package sources: up to 2.2.x the only model version is v2 (the
+  paper's); later packages default to v2.5 or newer. 2.0.9 sends no telemetry (2.2 adds a telemetry
+  dependency) and downloads the public weights from HuggingFace without a token. It needs
+  scikit-learn < 1.7, so it runs in its own container (`cluster/dopfn-tabpfn.def`, `hydra.sh setup
+  --tabpfn`) with the weights stored in the image. Hyperparameters: package defaults (8 ensemble
+  members), to be justified in the report. The authors' `DoPFNRegressor` runs in the same container.
 - **Affected modules:** baselines, evaluation
 
 ### D12: Seeds and significance test

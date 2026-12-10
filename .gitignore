@@ -41,3 +41,6 @@ CLAUDE.local.md
 
 # Local cluster login written by an old helper script
 .cluster-user
+
+# The authors' pre-trained Do-PFN weights (ms2 reference, ~110 MB): bash cluster/hydra.sh artifacts
+/Do-PFN/artifacts/
