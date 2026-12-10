@@ -3,7 +3,7 @@
 #
 #   bash cluster/hydra.sh setup [--tabpfn]  # once: build the container (CPU job, ~15 min);
 #                                        # --tabpfn: TabPFN container for the ms2 baselines
-#   bash cluster/hydra.sh test [--tabpfn]  # run pytest on a CPU node (max 15 min)
+#   bash cluster/hydra.sh test [--tabpfn] [--long] [ARGS]  # pytest on a CPU node (15 min; --long: 2 h)
 #   bash cluster/hydra.sh data           # case studies -> /home/space/datasets/dopfn_case_studies
 #   bash cluster/hydra.sh artifacts      # the authors' Do-PFN weights -> Do-PFN/artifacts (no job)
 #   bash cluster/hydra.sh smoke          # 10-minute training test on a GPU
@@ -147,12 +147,17 @@ EOF
 test)
     # --tabpfn: run the tests in the TabPFN container (also covers the S-/T-learner and the
     # authors' Do-PFN, which are skipped in the main container).
-    image=$SIF job_name=test
-    if [[ "${1:-}" == --tabpfn ]]; then image=$TABPFN_SIF job_name=test-tabpfn; fi
-    [[ -f "$image" ]] || { echo "No container at $image yet. Run 'bash cluster/hydra.sh setup ${1:-}' first." >&2; exit 1; }
-    submit "$job_name" --partition=cpu-test --ntasks-per-node=4 <<EOF
+    # --long: 2 h CPU partition (the full suite in the TabPFN container needs more than 15 min);
+    # remaining arguments go to pytest (e.g. one test file).
+    image=$SIF job_name=test partition=cpu-test
+    while [[ "${1:-}" == --tabpfn || "${1:-}" == --long ]]; do
+        if [[ "$1" == --tabpfn ]]; then image=$TABPFN_SIF job_name=test-tabpfn; else partition=cpu-2h; fi
+        shift
+    done
+    [[ -f "$image" ]] || { echo "No container at $image yet. Run 'bash cluster/hydra.sh setup' first (--tabpfn for the TabPFN container)." >&2; exit 1; }
+    submit "$job_name" --partition=$partition --ntasks-per-node=4 <<EOF
 $header
-apptainer exec "$image" python -m pytest -q -rs
+apptainer exec "$image" python -m pytest -q -rs $*
 EOF
     ;;
 
