@@ -19,6 +19,7 @@
 # Run it in a normal login session (ssh <username>@hydra.ml.tu-berlin.de).
 # Optional: export DOPFN_MAIL=<email> to get an email when a job ends or fails.
 # Optional: DOPFN_AFTER=<jobid>[:<jobid>] bash cluster/hydra.sh ... starts the job after those jobs.
+# Optional: DOPFN_CONSTRAINT=80gb requests a node feature (the 7.35M model needs more than a 24 GB 3090).
 # See cluster/README.md for the step-by-step guide.
 set -euo pipefail
 
@@ -54,7 +55,7 @@ for tool in sbatch squeue; do
 done
 
 usage() {
-    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -80,8 +81,10 @@ submit() {
         [[ "$DOPFN_AFTER" =~ ^[0-9]+(:[0-9]+)*$ ]] || { echo "DOPFN_AFTER must be job ids separated by ':'" >&2; exit 1; }
         after=(--dependency="afterany:$DOPFN_AFTER")
     fi
+    local constraint=()
+    [[ -z "${DOPFN_CONSTRAINT:-}" ]] || constraint=(--constraint="$DOPFN_CONSTRAINT")
     job=$(sbatch --parsable --nodes=1 --job-name="dopfn-$name" --output="logs/$name-%j.out" \
-        ${mail[@]+"${mail[@]}"} ${after[@]+"${after[@]}"} "$@")
+        ${mail[@]+"${mail[@]}"} ${after[@]+"${after[@]}"} ${constraint[@]+"${constraint[@]}"} "$@")
     [[ -z "${DOPFN_AFTER:-}" ]] || echo "Job $job starts after job(s) $DOPFN_AFTER have ended."
     echo "Submitted job $job ($name). Log: logs/$name-$job.out"
     if [[ -n "${DOPFN_MAIL:-}" ]]; then
