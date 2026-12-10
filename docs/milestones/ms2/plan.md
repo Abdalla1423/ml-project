@@ -221,3 +221,24 @@ The 30k seeds give the spread between seeds. Guideline (not a strict cut-off): a
 worth it if it lowers the median case-study CATE error clearly (about 20% or more) and by more than
 the seed spread, on most case studies. We look at the results together before the main runs; the
 deadline sets how far the main runs can go (large model: 3 seeds before fewer steps).
+
+### Bin borders on the authors' prior (bug, found 2026-12-10)
+
+The 7.35M pilot on the authors' prior had a median case-study CATE NMSE of 1-9 with an excellent
+validation NLL. Cause: 2 of the 1000 prior datasets that place the bin borders have targets beyond
+100 standard deviations (max 2399), so the edge bins spanned [-1240, -2.8] and [4.2, 3610] (with the
+0.5 x range margin of `make_borders`). The predicted mean uses bin midpoints; a little edge-bin mass
+moved predictions by several standard deviations, while the NLL hardly noticed. Fix:
+`train.border_tail_quantile: 1e-4` for every run on the authors' prior (outer range from the
+0.01%/99.99% quantiles: edges [-29, 50]; the authors' checkpoint: [-56, 256]). Our prior (targets
+within +-6) is unaffected. **All 4000-step pilots on the authors' prior (Do and Dont, both sizes)
+used the faulty borders**; their numbers, including the Do vs. Dont gap, are only indicative. The
+main runs use the fix. Check run: `pilot-authors-large-robust` (7.35M, bf16, 4000 steps).
+
+### Monitoring
+
+`cluster/check_runs.py` runs every 5 minutes: errors (failed jobs, NaN loss, stuck jobs) are fixed
+when cause and fix are clear; warning signs (rising validation NLL, evaluations with median NMSE
+above 0.5 or one seed 3x worse than the others, idle slots) are looked into and reported; finished
+runs and evaluations are noted in `outputs/health/notes.log`. A run counts as done only once its
+evaluation has passed this check.
