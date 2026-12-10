@@ -5,6 +5,17 @@ Reference requirement IDs from `requirements.md` (e.g. I1, R3).
 
 ## Log
 
+- 2026-12-10 (B): Pilot before deciding on the prior and the model size. Early check: our Do-PFN
+  is not better than Dont-PFN on the confounder case studies, while the authors' model is far better.
+  Likely cause: our prior has a confounder of t and y in only 28% of datasets but a mediator in 82%.
+  New prior option `treatment.confounder_prob` (default 0 = graphs unchanged, tested): at 0.8, 62%
+  of datasets have a confounder (`configs/data/prior_confounded.yaml`). Pilot, 4000 steps each
+  (`configs/train/pilot/`): Do-PFN old prior; Do-PFN and Dont-PFN new prior; Do-PFN new prior with
+  7.0M parameters (d_model 256, 8 layers; paper 7.3M, ours 1.1M). Evaluated with
+  `configs/eval/pilot_*.yaml` on the ms2 test data. The follow-up jobs of the main runs (s0
+  continuation, s3, s4) are on hold until the pilot decides. Next: compare, then decide on prior,
+  size, steps and retraining.
+
 - 2026-12-10 (B): `train_apply` (I1–I5, `dopfn.experiment`), ms2 evaluation
   (`scripts/evaluate_ms2.py`, `configs/eval/ms2.yaml`: per-dataset outcome/CATE/ATE NMSE normalized
   by the outcome range, wall time) and report material (`scripts/make_ms2_report.py`: box plots,
