@@ -242,3 +242,11 @@ when cause and fix are clear; warning signs (rising validation NLL, evaluations 
 above 0.5 or one seed 3x worse than the others, idle slots) are looked into and reported; finished
 runs and evaluations are noted in `outputs/health/notes.log`. A run counts as done only once its
 evaluation has passed this check.
+
+How findings are handled:
+- **Repair** (broken code or cluster setup, clear fix, does not change what is measured: crashes,
+  out of memory, wrong paths): fixed right away, reported afterwards.
+- **Method fix** (changes model, training, data or evaluation, e.g. the bin borders above): fixed
+  right away when cause and fix are clear, and reported at once with the reason, so it can go into
+  the report; proposed first when the fix is a judgement call.
+- **Observation**: noted, no action.
