@@ -3,6 +3,46 @@
 Newest entries on top. Format: `YYYY-MM-DD (person): what was done / what is next`.
 Reference requirement IDs from `requirements.md` (e.g. I1, R3).
 
+## Requirements check (2026-12-10, 18:00, B)
+
+Each item checked against the code, the tests, the cluster logs and the evaluation CSVs
+(`outputs/eval/*/scores/` on Hydra), not from memory. Numbers are median normalized MSE over the
+100 datasets of a case study. "Prelim." = not all seeds finished yet.
+
+**Scope of the result runs** (frame of the sheet: small scale, ms1 prototype). Main result: the
+ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on our prior
+(`configs/train/{do,dont}_pfn.yaml`) and on the authors' prior (`*_authors.yaml`). Budget runs
+(100k steps; 7.35M parameters at 30k, seed 0) are only evidence for the Methodology section.
+
+| Item | State | Proof / what is missing |
+|---|---|---|
+| G1 Do vs. Dont | prelim. | Authors' prior (seed 4, paired per dataset): Do-PFN better on all six case studies with a link between treatment and covariates (median ratio Do/Dont 0.20-0.61, Do better on 83-94% of datasets, Wilcoxon p < 1e-8); Common Effect equal (ratio 1.00, p = 0.25), as in the paper. Our prior (seed 2): does **not** hold; Dont-PFN better on Observed Confounder, Confounder + Mediator, Back-Door, Front-Door (ratio 1.7-2.3); Do better only on Observed Mediator (0.60). Missing: seeds 0-4 of every model, report text. |
+| G2 CATE vs. S/T | prelim. | Authors' prior (Do-PFN s0, s4): lower median CATE error than the S-learner on 6 of 7 case studies (e.g. Back-Door 0.0002 vs. 0.0015, Unobserved Confounder 0.0097 vs. 0.032), equal on Common Effect; T-learner worse everywhere except Common Effect. Our prior: the S-learner beats our Do-PFN on 5 of 7. Medians only, no test yet. |
+| G3 Confidence | open | Needs R5 (all seeds). |
+| I1 Signature | done | `tests/test_experiment.py::test_train_apply_signature`. |
+| I2 Loads data | done | `test_group_means_on_prior_test_data`, `test_every_case_study_has_test_data` (ran on Hydra, `logs/test-5443879.out`). |
+| I3 Train or load | done | `test_trains_when_no_checkpoint_then_reuses_it`, `test_missing_checkpoint_without_training_raises`. |
+| I4 Aligned outputs | done | `_check_aligned` in the tests above (shape `(n,)` per test dataset). |
+| I5 Methods | done | `METHODS` in `dopfn/experiment.py`; tests for do-pfn, group-means, S-/T-learner (`test_tabpfn_learners`), authors' model (`tests/test_baselines.py::test_authors_do_pfn_reference`). |
+| I6 Same setup | done | `test_ms2_configs_differ_only_in_target` (both priors), `test_dont_pfn_sees_the_same_data_as_do_pfn`; the training logs of the cluster runs print identical configs except `target` and `out_dir`. |
+| I7 Cluster, no notebooks | done | Test suite on Hydra: 86 passed (`logs/test-5443879.out`), 89 passed in the TabPFN container (`logs/test-tabpfn-5443880.out`); ms2 evaluation ran on Hydra; `git ls-files '*.ipynb'` empty. Rerun on the submitted commit (S2). |
+| R1 Metrics | code done | `dopfn.evaluation.metrics.dataset_scores` (all errors / squared range of the true interventional outcomes, ATE with the same normalization); per-dataset CSVs from `scripts/evaluate_ms2.py`. |
+| R2 Baselines | mostly | S-/T-learner (3 seeds), group means, authors' model: all 700 case-study datasets + our prior test set, done. Missing: baselines on the authors' prior test set (job 5446170, waiting for a node); `make_ms2_report.py` reads only one eval folder, so it cannot yet put the authors'-prior Do/Dont runs next to the baselines (code change needed). |
+| R3 Do vs. Dont figure | open | `fig_do_vs_dont` in `make_ms2_report.py`; not generated yet (waits for all seeds and the change in R2). |
+| R4 CATE grouped | open | `fig_cate`, Unobserved Confounder marked as the only hidden confounder (D13); not generated yet. |
+| R5 Variance | open | Seeds: our prior Do 5/5, Dont 1/5 evaluated; authors' prior Do 2/5, Dont 1/5 evaluated, rest training (done ~23:30). Wilcoxon + Holm and seed std in `make_ms2_report.py` (D12). |
+| R6 Best/median/worst | open | `plot_cases` exists; the explanation of the worst cases is still to write. |
+| Methodology | open (report) | Material: `plan.md` (pilot, re-check of the setup, bin-border bug, budget runs), `docs/paper-notes.md` (authors' recipe from their checkpoint). |
+| Discussion | open (report) | Cost: inference times are measured on different hardware (our models on CPU nodes, TabPFN on an A100); either time our models on the A100 too or state it. |
+| L1 Report = code | code done | `setup.json` from configs and logs (`make_ms2_report.py`). The report check itself is open. |
+| L2 Style | code done | Tables rounded to 2 significant digits (`sig`). |
+| L3 Metrics | code done | Only normalized MSE; median [95% CI] ± seed std. |
+| Formal | open | Report. |
+| S1 | open | This table. |
+| S2 | open | Full `pytest` on the submitted commit. |
+| S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
+| S4, S5 | open | Tag `ms2`, ISIS. |
+
 ## Log
 
 - 2026-12-10 (B): Prior analysis recorded (`docs/paper-notes.md`, "The authors' prior vs. ours";
@@ -61,5 +101,5 @@ Reference requirement IDs from `requirements.md` (e.g. I1, R3).
 
 ## Open blockers
 
-- Team split (`plan.md`) not yet agreed.
-- D11: TabPFN (v2) on the cluster not yet checked.
+- Team split (`plan.md`) not yet marked as agreed.
+- (Solved: D11, TabPFN (v2) runs on the cluster: S-/T-learner evaluated on an A100.)
