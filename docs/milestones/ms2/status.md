@@ -45,6 +45,12 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 
 ## Log
 
+- 2026-12-10 (B): Requirements check (table above). Docs brought up to date: `plan.md` "Current
+  state" (scope, what is evidence only, what is dropped), D15 (scope, open), D14 and D11 updated,
+  `docs/paper-notes.md` (what a one-to-one rerun of the authors' training could copy), I1-I7 and S3
+  ticked in `requirements.md`; `train_apply` test now also trains Dont-PFN (I5). Next: agree on the
+  analysis plan (what is compared and tested, the role of our prior), then the report material.
+
 - 2026-12-10 (B): Prior analysis recorded (`docs/paper-notes.md`, "The authors' prior vs. ours";
   D14 open; D7: supervisor allows all Do-PFN / Do-PFN-prior code). **Bug found: Dont-PFN was trained
   with the random intervention treatment in its query rows but the factual outcome as target**, so all

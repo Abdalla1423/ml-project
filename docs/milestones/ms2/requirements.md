@@ -28,29 +28,37 @@ scale, and how confident we can be about it.
 Signature: `def train_apply(method='do-pfn', dataset='observed_confounder', ...)`. Location and
 return format: decision D10.
 
-- [ ] **I1. Signature.** `train_apply` exists with the parameters `method='do-pfn'` and
+- [x] **I1. Signature.** `train_apply` exists with the parameters `method='do-pfn'` and
   `dataset='observed_confounder'`; every additional parameter has a default value. Accept: a test
   checks the signature and that all parameters have defaults.
-- [ ] **I2. Loads the data.** The data of `dataset` comes from `load_data` (case studies and the
+  Proof: `tests/test_experiment.py::test_train_apply_signature`.
+- [x] **I2. Loads the data.** The data of `dataset` comes from `load_data` (case studies and the
   prior). Accept: test on a small local dataset.
-- [ ] **I3. Trains or loads a stored checkpoint.** For `do-pfn` and `dont-pfn`, a stored checkpoint
+  Proof: `test_group_means_on_prior_test_data`, `test_every_case_study_has_test_data` (passed on Hydra).
+- [x] **I3. Trains or loads a stored checkpoint.** For `do-pfn` and `dont-pfn`, a stored checkpoint
   is used if given or found, otherwise the model is trained. Accept: test with a tiny training budget
   and with a stored checkpoint.
-- [ ] **I4. Returns interventional outcomes and CATEs for the test data of `dataset`.** Accept: a test
+  Proof: `test_trains_when_no_checkpoint_then_reuses_it`, `test_missing_checkpoint_without_training_raises`.
+- [x] **I4. Returns interventional outcomes and CATEs for the test data of `dataset`.** Accept: a test
   checks that predictions are aligned with the query rows of every test dataset (shape `(n,)` each).
-- [ ] **I5. Methods.** At least `'do-pfn'`, `'dont-pfn'`, `'s-learner'`, `'t-learner'`. Also
+  Proof: `_check_aligned` in `tests/test_experiment.py`.
+- [x] **I5. Methods.** At least `'do-pfn'`, `'dont-pfn'`, `'s-learner'`, `'t-learner'`. Also
   supported (needed for R2): the difference of group means and the authors' pre-trained Do-PFN
   (`DoPFNRegressor`). Accept: a test runs every method on small data (TabPFN-based methods skipped
   when TabPFN or its weights are not available locally).
-- [ ] **I6. Same architecture, prior and budget for Do-PFN and Dont-PFN.** Only the training target
+  Proof: `test_methods_cover_the_sheet`, `test_tabpfn_learners`, `test_trains_when_no_checkpoint_then_reuses_it`,
+  `tests/test_baselines.py::test_authors_do_pfn_reference`.
+- [x] **I6. Same architecture, prior and budget for Do-PFN and Dont-PFN.** Only the training target
   differs (interventional vs. observational outcomes of the query rows, `train.target`). Accept: a
   test loads both training configs and checks they differ only in `target` (and the run name); the
   stored checkpoints carry their config.
   Proof so far: `configs/train/do_pfn.yaml`, `dont_pfn.yaml`; `test_ms2_configs_differ_only_in_target`,
-  `test_dont_pfn_sees_the_same_data_as_do_pfn`; checkpoints store `train_config`. Tick once the
-  cluster runs use these configs.
-- [ ] **I7. Runs on the cluster, no notebooks.** Accept: `train_apply` and the ms2 evaluation run on
+  `test_dont_pfn_sees_the_same_data_as_do_pfn`; checkpoints store `train_config`. The training logs of
+  the cluster result runs print identical configs except `target` and `out_dir` (checked 2026-12-10).
+- [x] **I7. Runs on the cluster, no notebooks.** Accept: `train_apply` and the ms2 evaluation run on
   Hydra, noted in `status.md`; `git ls-files '*.ipynb'` is empty.
+  Proof: on Hydra `logs/test-5443879.out` (86 passed), `logs/test-tabpfn-5443880.out` (89 passed); ms2
+  evaluation on Hydra (`status.md`); no notebooks in git. Rerun on the submitted commit (S2).
 
 ## Results (report, 4 pts; code produces the numbers)
 
@@ -121,6 +129,6 @@ at least the following" (sheet).
 
 - [ ] **S1.** All items above ticked or explicitly marked as not achieved (with reason) in `status.md`.
 - [ ] **S2.** `pytest` passes on the submitted commit.
-- [ ] **S3.** Repo (from ms1) shared with `marvinsxtr`.
+- [x] **S3.** Repo (from ms1) shared with `marvinsxtr`. Proof: collaborator list (`gh api`, 2026-12-10).
 - [ ] **S4.** Submitted commit tagged `ms2` and the tag pushed (`git push origin ms2`).
 - [ ] **S5.** Report PDF submitted via ISIS.

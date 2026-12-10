@@ -84,6 +84,11 @@ Do-PFN/, Do-PFN-prior/   copies of the upstream repos (decision D7, docs/third-p
 ## Working rules
 
 - Update `docs/milestones/<current>/status.md` when a piece of work is finished.
+- Check every statement about code, configs, runs or results against the files, logs or outputs
+  before making it, and name the source. Plans and new runs are checked against the milestone sheet
+  and `requirements.md` first (for ms2: small scale, built on the ms1 prototype).
+- The current scope and run state of a milestone is the "Current state" section at the top of its
+  `plan.md`; keep it up to date when a decision changes it.
 - Record agreed decisions in `docs/decisions.md` with date, reason and affected modules.
 - Run `pytest` before pushing. `main` must stay green.
 - Work on feature branches and merge into `main` via pull request; do not push personal work to `main`.

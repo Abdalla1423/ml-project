@@ -86,6 +86,21 @@ from an earlier save). Differences: peak lr (8.5e-5 at batch 4; linearly scaled 
 ours 3e-4), warmup share (12.5% vs. our fixed 1000 steps: 3% of 30k, 1% of 100k), datasets per run. Our model reproduces their
 size exactly with d_model 192, 12 layers, 6 heads, d_ff 768, 100 bins (7.35M).
 
+**What a one-to-one rerun of their training could and could not copy (checked 2026-12-10).**
+- Their repo has **no training loop** (`Do-PFN/` holds model, prior, inference only; `utils.py`
+  has just `set_lr`). A rerun means their settings in our loop.
+- Can be copied as settings: size, 100 bins, batch 4, 2200 rows, peak lr, warmup, 262144 steps,
+  mixed precision, Adam without weight decay.
+- **Tokens differ.** Their model (TabPFN v2 code) groups features into tokens of
+  `features_per_group` = 85 columns (`Do-PFN/model/transformer.py:780-807`); with at most 6
+  covariates (`max_num_features` 6) plus the treatment, all features of a row are one token. Ours
+  has one token per cell (nanoTabPFN), so the same parameter count means different compute per step.
+- Training-pipeline options in their config that our loop does not have: `random_feature_rotation`,
+  `quantization_enabled` (with sampled quantization hyperparameters), `nan_handling_y_encoder`,
+  `normalize_labels: False`, `bptt_extra_samples` 128 with `min_eval_pos` 8 (how the 2200 rows
+  split into context and query rows in their loop is not documented; paper Algorithm 1:
+  $n_{test} = M_{max} - n_{train}$). Their pipeline is not released, so these stay a difference.
+
 ## Evaluation in the paper
 
 - Six synthetic case studies: Observed Confounder, Observed Mediator, Confounder + Mediator,

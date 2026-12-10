@@ -137,6 +137,8 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
   scikit-learn < 1.7, so it runs in its own container (`cluster/dopfn-tabpfn.def`, `hydra.sh setup
   --tabpfn`) with the weights stored in the image. Hyperparameters: package defaults (8 ensemble
   members), to be justified in the report. The authors' `DoPFNRegressor` runs in the same container.
+- **Checked (2026-12-10):** runs on Hydra; the S-/T-learner evaluation of all case studies ran on an
+  A100 (`outputs/eval/ms2/scores/*.json`). Still to agree: the hyperparameter justification.
 - **Affected modules:** baselines, evaluation
 
 ### D12: Seeds and significance test
@@ -182,7 +184,22 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
   the steps of `doscm.get_batch` with the authors' unchanged building blocks
   (`Do-PFN/priors/playground_scm/`), because `get_batch` does not run as released; selected by
   `source: authors` in a prior config (`configs/data/prior_authors.yaml`).
+- **Update (2026-12-10, after the pilot, Abdalla):** the fixed rule picked our prior (authors' prior
+  not "clearly better": CATE ratio 0.84, p = 0.04), but only the authors' prior reproduced Do-PFN >
+  Dont-PFN. Result runs on **both** priors (`ms2/plan.md`, "Pilot result"); scope in D15.
 - **Affected modules:** data, training, report (Methodology: where and why we differ from the paper)
+
+### D15: Scope of the ms2 result runs
+- **Status:** OPEN (proposed by B on 2026-12-10, runs started; how our prior is used in the argument
+  is still to be discussed)
+- **Raised in:** ms2
+- **Question:** Which models, priors, budgets and seeds make up the results of the report?
+- **Proposal:** the sheet asks for small scale on the ms1 prototype, so the result runs are the ms1
+  model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds, on our prior and on the
+  authors' prior. Budget runs (100k steps; 7.35M parameters at 30k steps; seed 0) only check whether
+  more compute would change the qualitative findings (Methodology). No large-model result runs, no
+  learning-rate sweeps. A run with the authors' full training recipe is a possible second step.
+- **Affected modules:** training, evaluation, report
 
 ## Agreed decisions
 

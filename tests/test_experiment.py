@@ -56,13 +56,14 @@ def test_group_means_on_prior_test_data() -> None:  # req I2, I4
     _check_aligned(train_apply("group-means", "prior", n_datasets=3), 3)
 
 
-def test_trains_when_no_checkpoint_then_reuses_it(tmp_path: Path) -> None:  # req I3
-    config = _tiny_config(tmp_path)
-    first = train_apply("do-pfn", "prior", checkpoint_dir=tmp_path, train_config=config, device="cpu", n_datasets=2)
-    path = checkpoint_path("do-pfn", 0, tmp_path)
+@pytest.mark.parametrize(("method", "target"), [("do-pfn", "interventional"), ("dont-pfn", "observational")])
+def test_trains_when_no_checkpoint_then_reuses_it(tmp_path: Path, method: str, target: str) -> None:  # req I3, I5
+    config = _tiny_config(tmp_path, target)
+    first = train_apply(method, "prior", checkpoint_dir=tmp_path, train_config=config, device="cpu", n_datasets=2)
+    path = checkpoint_path(method, 0, tmp_path)
     assert path.is_file()
     stamp = path.stat().st_mtime_ns
-    second = train_apply("do-pfn", "prior", checkpoint_dir=tmp_path, device="cpu", n_datasets=2)
+    second = train_apply(method, "prior", checkpoint_dir=tmp_path, device="cpu", n_datasets=2)
     assert path.stat().st_mtime_ns == stamp  # loaded, not retrained
     for a, b in zip(first, second):
         np.testing.assert_allclose(a.cate, b.cate, rtol=1e-5, atol=1e-6)

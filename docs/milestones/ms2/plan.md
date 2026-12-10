@@ -1,5 +1,33 @@
 # Milestone 2 plan
 
+## Current state (read first; updated 2026-12-10 evening)
+
+Frame (sheet): reproduce two results of the paper **at small scale, building on the ms1
+prototype**; what counts is whether the qualitative findings hold and how sure we are. Differences
+from the paper are explained in the report, not removed at any cost.
+
+**Result runs (decision D15).** The ms1 model (1.1M parameters, `configs/train/do_pfn.yaml`),
+Do-PFN and Dont-PFN, 30000 steps, seeds 0-4, on our prior and on the authors' prior
+(`*_authors.yaml`). Evaluated with `configs/eval/ms2.yaml` / `ms2_authors.yaml` on CPU nodes.
+Baselines (S-/T-learner with TabPFN v2, group means, the authors' model): `configs/eval/ms2.yaml`,
+on the authors' prior test set `ms2_baselines_prior_authors.yaml`.
+
+**Evidence for the Methodology section only (seed 0):** 4000-step pilots (below), 100k steps
+(1.1M) and 7.35M parameters at 30k steps (bf16), both priors (`configs/train/budget/`). Question
+they answer: would more steps or a bigger model change the qualitative findings? Not used for the
+main tables.
+
+**Dropped:** large-model result runs, learning-rate / warmup sweeps. **Candidate second step**
+(after the result runs and report material): one run with the authors' training recipe on the
+authors' prior (recipe in `docs/paper-notes.md`); not decided.
+
+**Open before the report material:** the analysis plan (what exactly is compared and tested, how our
+prior is used in the argument); D12 (seeds, test). Requirement-by-requirement state: `status.md`.
+
+Older sections below are kept as the record of how we got here (expectations and rules written
+before the pilot, pilot results, bugs found); where they conflict with this section, this section
+holds.
+
 ## Team split (proposal, to be agreed by the team)
 
 ms2 needs little new code, but 9 of 10 points are for the report (and in ms1 the lost points were all
@@ -43,7 +71,7 @@ D10 (`train_apply` location and return format), D11 (TabPFN version and weights 
 D12 (seeds and significance test). See `docs/decisions.md`. The ms1 decisions D1–D6, D8, D9 are
 implemented as proposed but still marked OPEN.
 
-## Run plan after the prior analysis (2026-12-10, proposal by B, to be reviewed)
+## Run plan after the prior analysis (2026-12-10; superseded by "Current state" above, kept as record)
 
 Background: `docs/paper-notes.md`, section "The authors' prior vs. ours"; decision D14.
 
