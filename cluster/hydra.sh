@@ -12,7 +12,7 @@
 #                                        # run in outputs/train/NAME; --cpus = CPU cores (default 8);
 #                                        # --seed = override the config seed (data and init)
 #   bash cluster/hydra.sh evaluate [--name NAME]  # trained model vs. baselines -> outputs/eval/NAME
-#   bash cluster/hydra.sh evaluate-ms2 [--partition P|--cpu] [METHOD...]  # ms2 -> outputs/eval/ms2
+#   bash cluster/hydra.sh evaluate-ms2 [--partition P|--cpu] [--config F] [METHOD...]  # ms2 -> outputs/eval/ms2
 #   bash cluster/hydra.sh status         # your jobs and the end of the newest log
 #
 # Every step submits a SLURM job and returns immediately; `status` shows how it is going.
@@ -196,7 +196,8 @@ train)
         --partition) use_partition "${2:-}"; shift ;;
         --name)
             name=${2:-}
-            [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "--name needs a name of letters, digits, - or _" >&2; exit 1; }
+            # One optional subfolder (GROUP/RUN), e.g. pilot-conf/do-pfn-s0 for evaluate-ms2 --config.
+            [[ "$name" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?$ ]] || { echo "--name needs letters, digits, - or _ (optionally GROUP/RUN)" >&2; exit 1; }
             shift
             ;;
         --cpus)
@@ -216,7 +217,7 @@ train)
     done
     [[ -f "$config" ]] || { echo "Config not found: $config" >&2; exit 1; }
     job_name=train
-    [[ "$name" == default ]] || job_name=train-$name
+    [[ "$name" == default ]] || job_name=train-${name//\//-}
     out_dir=outputs/train/$name
     workers=$((cpus > 2 ? cpus - 2 : 1))  # data-generation processes; the rest is for the main process
     # Only one job per run name: two jobs on the same folder would overwrite each other's checkpoints.
@@ -273,29 +274,34 @@ evaluate-ms2)
     [[ -f "$TABPFN_SIF" ]] || { echo "No container at $TABPFN_SIF. Run 'bash cluster/hydra.sh setup --tabpfn' first." >&2; exit 1; }
     [[ -f Do-PFN/artifacts/dopfn_model.pkl ]] || { echo "No Do-PFN weights. Run 'bash cluster/hydra.sh artifacts' first." >&2; exit 1; }
     # --partition 2h|5h|2d|7d (default 2h); --cpu: a CPU node (enough for group-means and
-    # do-pfn-authors, which runs on the CPU anyway).
+    # do-pfn-authors, which runs on the CPU anyway); --config FILE: another eval config (e.g. a pilot).
     use_partition 2h
-    methods=()
+    methods=() eval_config=configs/eval/ms2.yaml
     slurm_gpu=(--gpus-per-node=1) device=cuda nv=--nv
     while [[ $# -gt 0 ]]; do
         case "$1" in
         --partition) use_partition "${2:-}"; shift ;;
         --cpu) partition=cpu-2h slurm_gpu=() device=cpu nv="" ;;
+        --config)
+            eval_config=${2:-}
+            [[ -f "$eval_config" ]] || { echo "Config not found: $eval_config" >&2; exit 1; }
+            shift ;;
         -*) echo "Unknown option: $1" >&2; exit 1 ;;
         *) methods+=("$1") ;;
         esac
         shift
     done
     job_name=evaluate-ms2
-    [[ ${#methods[@]} -eq 0 ]] || job_name=evaluate-ms2-$(IFS=-; echo "${methods[*]}")
+    [[ "$eval_config" == configs/eval/ms2.yaml ]] || job_name=evaluate-$(basename "$eval_config" .yaml)
+    [[ ${#methods[@]} -eq 0 ]] || job_name=$job_name-$(IFS=-; echo "${methods[*]}")
     method_args=""
     [[ ${#methods[@]} -eq 0 ]] || method_args="--methods ${methods[*]}"
     submit "$job_name" --partition="$partition" ${slurm_gpu[@]+"${slurm_gpu[@]}"} --ntasks-per-node=4 <<EOF
 $header
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
-apptainer exec $nv "$TABPFN_SIF" python scripts/evaluate_ms2.py --config configs/eval/ms2.yaml \\
+apptainer exec $nv "$TABPFN_SIF" python scripts/evaluate_ms2.py --config $eval_config \\
     --device $device $method_args
-echo "ms2 evaluation done: outputs/eval/ms2"
+echo "ms2 evaluation done ($eval_config)"
 EOF
     ;;
 

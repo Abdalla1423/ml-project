@@ -64,6 +64,9 @@ class PriorConfig:
         m_max: Total rows per dataset (observational + query) when sizes are not given.
         min_test: Minimum number of query rows when sizes are sampled.
         max_treatment_children: Maximum number of children of ``t``.
+        confounder_prob: Probability that ``t`` gets extra confounding parents (``graph_extension``).
+            0 by default; the ms2 pilot raises it to check the prior-mismatch explanation.
+        max_extra_parents: Maximum number of such extra parents.
         treated_fraction: Accepted range of the observational treated fraction; SCMs outside are
             resampled. Off by default (``(0, 1)``); e.g. ``(0.05, 0.95)`` drops datasets without
             treated or untreated units.
@@ -76,6 +79,8 @@ class PriorConfig:
     m_max: int = 2200
     min_test: int = 10
     max_treatment_children: int = 3
+    confounder_prob: float = 0.0
+    max_extra_parents: int = 2
     treated_fraction: tuple[float, float] = (0.0, 1.0)
     max_attempts: int = 100
 
@@ -88,6 +93,8 @@ class PriorConfig:
         low, high = self.treated_fraction
         if not 0.0 <= low <= high <= 1.0:
             raise ValueError("treated_fraction must be a range within [0, 1].")
+        if not 0.0 <= self.confounder_prob <= 1.0 or self.max_extra_parents < 1:
+            raise ValueError("Need 0 <= confounder_prob <= 1 and max_extra_parents >= 1.")
 
     @classmethod
     def from_dict(cls, config: dict[str, Any]) -> "PriorConfig":
@@ -115,6 +122,9 @@ class PriorConfig:
                 kwargs[key] = dataset.pop(key)
         if "max_children" in treatment:
             kwargs["max_treatment_children"] = treatment.pop("max_children")
+        for key in ("confounder_prob", "max_extra_parents"):
+            if key in treatment:
+                kwargs[key] = treatment.pop(key)
         if "treated_fraction" in treatment:
             kwargs["treated_fraction"] = treatment.pop("treated_fraction")
         if "max_attempts" in config:
@@ -168,7 +178,13 @@ class PriorSampler:
         graph = GraphBuilder(**graph_params, features_per_node_dist=self._features_per_node).sample(
             generator
         )
-        graph = add_treatment_node(graph, generator, self.config.max_treatment_children)
+        graph = add_treatment_node(
+            graph,
+            generator,
+            self.config.max_treatment_children,
+            confounder_prob=self.config.confounder_prob,
+            max_extra_parents=self.config.max_extra_parents,
+        )
         scm = SCMBuilder(graph, **self._scm_samplers).sample(generator)
         return scm, graph
 

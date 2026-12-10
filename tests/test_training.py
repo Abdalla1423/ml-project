@@ -33,7 +33,8 @@ def test_train_config_defaults() -> None:
 
 
 def test_yaml_configs_load() -> None:
-    for name in ("default", "debug", "do_pfn", "dont_pfn"):
+    pilots = [f"pilot/{p.stem}" for p in sorted((REPO_ROOT / "configs/train/pilot").glob("*.yaml"))]
+    for name in ("default", "debug", "do_pfn", "dont_pfn", *pilots):
         model_config, config = load_train_config(REPO_ROOT / "configs/train" / f"{name}.yaml")
         Model.from_config(model_config)
         assert config.steps > 0 and config.prior.m_max > 0

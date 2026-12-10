@@ -257,6 +257,33 @@ def test_add_treatment_node_rejects_bad_graphs_and_copies() -> None:
         add_treatment_node(nx.DiGraph([("a", "b")]), torch.Generator())
 
 
+
+def test_extra_confounders_reach_y_without_t_and_keep_the_default_graph() -> None:
+    """confounder_prob adds parents of t that confound t and y; 0 leaves the graph as before."""
+    default, none, always = (
+        PriorSampler(PriorConfig(**kw)) for kw in ({}, {"confounder_prob": 0.0}, {"confounder_prob": 1.0})
+    )
+    with_confounder = 0
+    for seed in range(30):
+        _, base = default.sample_scm(torch.Generator().manual_seed(seed))
+        _, same = none.sample_scm(torch.Generator().manual_seed(seed))
+        assert sorted(base.edges) == sorted(same.edges)
+
+        _, graph = always.sample_scm(torch.Generator().manual_seed(seed))
+        assert nx.is_directed_acyclic_graph(graph) and nx.has_path(graph, TREATMENT, OUTCOME)
+        without_t = graph.subgraph(set(graph.nodes) - {TREATMENT})
+        parents = list(graph.predecessors(TREATMENT))
+        assert all(nx.has_path(without_t, p, OUTCOME) for p in parents)
+        with_confounder += bool(parents)
+    assert with_confounder >= 15  # vs. about a quarter without the option
+
+
+def test_confounded_pilot_prior_config() -> None:
+    config = load_prior_config(REPO_ROOT / "configs/data/prior_confounded.yaml")
+    assert (config.confounder_prob, config.max_extra_parents) == (0.8, 2)
+    with pytest.raises(ValueError):
+        PriorConfig(confounder_prob=1.5)
+
 # --- D9, D10: transformation and sizes --------------------------------------------------------------
 
 
@@ -296,7 +323,8 @@ def test_yaml_config_equals_defaults() -> None:
     assert without_activations(from_yaml.dopfnprior_config()) == without_activations(
         defaults.dopfnprior_config()
     )
-    for name in ("m_min", "m_max", "min_test", "max_treatment_children", "treated_fraction", "max_attempts"):
+    for name in ("m_min", "m_max", "min_test", "max_treatment_children", "confounder_prob",
+                 "max_extra_parents", "treated_fraction", "max_attempts"):
         assert getattr(from_yaml, name) == getattr(defaults, name)
 
 
