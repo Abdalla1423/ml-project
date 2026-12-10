@@ -1,0 +1,10 @@
+# ms2 bf16 check (plan.md): the 7.35M Do-PFN pilot trained with train.mixed_precision, in
+# outputs/train/pilot-base-large-bf16/, on the same data as configs/eval/pilot_base_large.yaml.
+datasets: [prior, prior_authors, observed_confounder, observed_mediator, confounder_mediator,
+           unobserved_confounder, backdoor_criterion, frontdoor_criterion, common_effect]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  do-pfn: [0]
+checkpoint_dir: outputs/train/pilot-base-large-bf16
+out_dir: outputs/eval/pilot-base-large-bf16
