@@ -163,6 +163,24 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
   paper's unconfoundedness split (Figure 11) is shown as a second view where useful.
 - **Affected modules:** evaluation, report
 
+### D14: Training prior for the ms2 runs
+- **Status:** OPEN
+- **Date:** 2026-12-10
+- **Question:** Train Do-PFN / Dont-PFN on our ms1 prior (`dopfn.data.prior`, built on
+  Do-PFN-prior) or on the authors' prior (`Do-PFN/priors/doscm.py`)?
+- **Facts:** `docs/paper-notes.md`, section "The authors' prior vs. ours". Our prior has few and
+  weakly confounded datasets (28%, propensity std median 0.09; authors about 57%, a third of them
+  with a hidden confounder) and a different SCM family and noise level than the one the case studies
+  come from.
+- **Options:** (a) keep our prior and report the mismatch; (b) use the authors' released prior code
+  with its two bugs fixed and the gaps closed as listed in the paper notes (one SCM per dataset,
+  explicit seeds, both potential outcomes for the CATE); (c) rebuild the authors' process inside
+  `dopfn.data`.
+- **Proposal:** decide by a 4000-step pilot {our prior, authors' prior} x {1.1M, 7.35M parameters}
+  plus Dont-PFN on the authors' prior, evaluated on the ms2 test data. Implementation (b) unless
+  the code turns out to be unusable.
+- **Affected modules:** data, training, report (Methodology: where and why we differ from the paper)
+
 ## Agreed decisions
 
 ### D7: External code is copied into the repo
@@ -178,5 +196,8 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
   the training loop on it. The earlier rule "do not copy external repos" was our own and is not in
   the sheet; it is withdrawn. A pip/git dependency on Do-PFN-prior also pulled in TFM-Playground just
   for `get_default_device`, and the case-study pickles need the Do-PFN code to be importable.
+  2026-12-10: the supervisor confirmed (to Abdalla) that we may use all code of the Do-PFN and
+  Do-PFN-prior repositories, including the authors' prior (relevant for D14). The ms2 sheet still
+  asks to justify every hyperparameter rather than copy it from the paper.
 - **Affected modules:** all
 - **Raised in:** ms1
