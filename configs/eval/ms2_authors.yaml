@@ -1,0 +1,13 @@
+# ms2 evaluation of the main runs on the authors' prior (decision D14): checkpoints in
+# outputs/train/authors/<method>-s<seed>/, on the held-out test set of the authors' prior and the
+# seven case studies. The S-/T-learner on the case studies do not depend on the prior: configs/eval/ms2.yaml.
+#   bash cluster/hydra.sh evaluate-ms2 --config configs/eval/ms2_authors.yaml
+datasets: [prior_authors, observed_confounder, observed_mediator, confounder_mediator,
+           unobserved_confounder, backdoor_criterion, frontdoor_criterion, common_effect]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  do-pfn: [0, 1, 2, 3, 4]
+  dont-pfn: [0, 1, 2, 3, 4]
+checkpoint_dir: outputs/train/authors
+out_dir: outputs/eval/ms2-authors

@@ -34,7 +34,7 @@ def test_train_config_defaults() -> None:
 
 def test_yaml_configs_load() -> None:
     pilots = [f"pilot/{p.stem}" for p in sorted((REPO_ROOT / "configs/train/pilot").glob("*.yaml"))]
-    for name in ("default", "debug", "do_pfn", "dont_pfn", *pilots):
+    for name in ("default", "debug", "do_pfn", "dont_pfn", "do_pfn_authors", "dont_pfn_authors", *pilots):
         model_config, config = load_train_config(REPO_ROOT / "configs/train" / f"{name}.yaml")
         Model.from_config(model_config)
         assert config.steps > 0 and config.prior.m_max > 0
@@ -44,10 +44,17 @@ def test_yaml_configs_load() -> None:
 
 def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
     """Do-PFN and Dont-PFN: same architecture, prior and budget; only the training target differs."""
-    do, dont = (load_yaml(REPO_ROOT / "configs/train" / f"{name}.yaml") for name in ("do_pfn", "dont_pfn"))
-    assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
-    do["train"].pop("out_dir"), dont["train"].pop("out_dir")
-    assert do == dont
+    configs = {}
+    for suffix in ("", "_authors"):
+        do, dont = (load_yaml(REPO_ROOT / "configs/train" / f"{name}{suffix}.yaml") for name in ("do_pfn", "dont_pfn"))
+        assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
+        do["train"].pop("out_dir"), dont["train"].pop("out_dir")
+        assert do == dont
+        configs[suffix] = do
+    # The two priors' runs differ only in the prior.
+    assert (configs[""].pop("data"), configs["_authors"].pop("data")) == (
+        "configs/data/prior.yaml", "configs/data/prior_authors.yaml")
+    assert configs[""] == configs["_authors"]
 
 
 def test_dont_pfn_sees_the_same_data_as_do_pfn() -> None:  # req ms2 I6
