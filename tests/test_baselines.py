@@ -127,3 +127,5 @@ def test_authors_layer_norm_falls_back_without_a_c_compiler(monkeypatch: pytest.
     x = torch.randn(3, 8)
     torch.testing.assert_close(layer_norm.ParameterFreeLayerNormTriton(8)(x),
                                torch.nn.functional.layer_norm(x, (8,)))
+    with torch.autocast("cpu", dtype=torch.bfloat16):  # autocast runs layer_norm in float32
+        assert layer_norm.ParameterFreeLayerNormTriton(8)(x.bfloat16()).dtype == torch.bfloat16

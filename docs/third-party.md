@@ -43,6 +43,10 @@ Every change is marked with `MODIFIED (dopfn replication)` in the code, or liste
 - `Do-PFN/model/layer.py`: `Optional` imported from `typing` instead of
   `torch.nn.modules.transformer`, which newer torch versions no longer re-export (ms2: run the
   authors' `DoPFNRegressor`).
+- `Do-PFN/model/parameter_free_layer_norm.py`: the PyTorch fallback (used when Triton cannot run,
+  e.g. no C compiler on the GPU node) casts its output back to the input dtype, as the Triton path
+  already does; under fp16 inference it otherwise returns float32 and `layer.py` fails at
+  `src.set_(...)` (ms2: cost timing of the authors' model on the GPU).
 
 Our own extensions (treatment node, do(t), ground-truth CATE) are in `src/dopfn/data/`, not here.
 
