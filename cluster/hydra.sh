@@ -333,13 +333,19 @@ evaluate-ms2)
     [[ -f Do-PFN/artifacts/dopfn_model.pkl ]] || { echo "No Do-PFN weights. Run 'bash cluster/hydra.sh artifacts' first." >&2; exit 1; }
     # --partition 2h|5h|2d|7d (default 2h); --cpu: a CPU node (enough for group-means and
     # do-pfn-authors, which runs on the CPU anyway); --config FILE: another eval config (e.g. a pilot).
+    # --cpus N: CPU cores (default 4). Do-PFN / Dont-PFN evaluations run well on CPU nodes
+    # (--cpu --cpus 16), which keeps the few GPU job slots for training.
     use_partition 2h
-    methods=() eval_config=configs/eval/ms2.yaml
+    methods=() eval_config=configs/eval/ms2.yaml cpus=4
     slurm_gpu=(--gpus-per-node=1) device=cuda nv=--nv
     while [[ $# -gt 0 ]]; do
         case "$1" in
         --partition) use_partition "${2:-}"; shift ;;
         --cpu) partition=cpu-2h slurm_gpu=() device=cpu nv="" ;;
+        --cpus)
+            cpus=${2:-}
+            [[ "$cpus" =~ ^[1-9][0-9]*$ ]] || { echo "--cpus needs a number" >&2; exit 1; }
+            shift ;;
         --config)
             eval_config=${2:-}
             [[ -f "$eval_config" ]] || { echo "Config not found: $eval_config" >&2; exit 1; }
@@ -354,9 +360,10 @@ evaluate-ms2)
     [[ ${#methods[@]} -eq 0 ]] || job_name=$job_name-$(IFS=-; echo "${methods[*]}")
     method_args=""
     [[ ${#methods[@]} -eq 0 ]] || method_args="--methods ${methods[*]}"
-    submit "$job_name" --partition="$partition" ${slurm_gpu[@]+"${slurm_gpu[@]}"} --ntasks-per-node=4 <<EOF
+    submit "$job_name" --partition="$partition" ${slurm_gpu[@]+"${slurm_gpu[@]}"} --ntasks-per-node="$cpus" <<EOF
 $header
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
+export OMP_NUM_THREADS=$cpus MKL_NUM_THREADS=$cpus  # torch would otherwise start one thread per core of the node
 apptainer exec $nv "$TABPFN_SIF" python scripts/evaluate_ms2.py --config $eval_config \\
     --device $device $method_args
 echo "ms2 evaluation done ($eval_config)"
