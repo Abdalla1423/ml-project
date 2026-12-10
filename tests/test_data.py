@@ -70,7 +70,7 @@ def test_prior_yields_whole_valid_datasets() -> None:  # req D2, D4, D5
     for data in load_data("prior", seed=0, n_datasets=10, **SMALL):
         assert isinstance(data, CausalDataset)
         data.validate()  # shapes, float32, finite, binary treatment column
-        X_ob, y_ob, X_in, y_in, y_in_ob, cate = data  # plain tuple unpacking works
+        X_ob, y_ob, X_in, y_in, y_in_ob, cate, t_in_ob = data  # plain tuple unpacking works
         assert X_ob.shape == (40, X_in.shape[1]) and y_ob.shape == (40,)
         assert X_in.shape[0] == y_in.shape[0] == y_in_ob.shape[0] == cate.shape[0] == 30
 
@@ -144,7 +144,10 @@ def test_prior_queries_consistent_with_scm() -> None:  # req D6, D7
     t_in = data.X_in[:, 0]
     y0 = torch.where(t_in == 0, data.y_in, data.y_in - data.cate)
     y1 = y0 + data.cate
-    assert torch.all(torch.isclose(data.y_in_ob, y0, atol=1e-5) | torch.isclose(data.y_in_ob, y1, atol=1e-5))
+    # The factual outcome is the potential outcome of the factual treatment t_in_ob (Dont-PFN target).
+    expected = torch.where(data.t_in_ob == 1, y1, y0)
+    torch.testing.assert_close(data.y_in_ob, expected, atol=1e-5, rtol=0)
+    assert set(data.t_in_ob.unique().tolist()) <= {0.0, 1.0}
 
 
 # --- D7: hand-built SCM with a known effect -------------------------------------------------------
@@ -386,6 +389,7 @@ def test_case_study_split_follows_do_pfn() -> None:  # req D5, D8
         unit = int(torch.nonzero((raw["y_int"] == data.y_in[k])).item())
         torch.testing.assert_close(data.X_in[k, 1:], raw["x_obs"][unit, 1:])
         assert data.X_in[k, 0] == raw["x_int"][unit, 0]
+        assert data.t_in_ob[k] == raw["x_obs"][unit, 0]
         assert data.y_in_ob[k] == raw["y_obs"][unit] and data.cate[k] == raw["cate"][unit]
     # Context and query units are disjoint and come from x_obs / y_obs.
     assert not set(data.y_ob.tolist()) & set(data.y_in_ob.tolist())

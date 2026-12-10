@@ -172,7 +172,12 @@ def test_adapter_stacks_and_pads(datasets) -> None:
         assert torch.isnan(batch.X[i, :, d.n_features :]).all()
         torch.testing.assert_close(batch.y_target[i], d.y_in)
     observational = to_model_batch(datasets, target="observational")
-    torch.testing.assert_close(observational.y_target[0], datasets[0].y_in_ob)
+    for i, d in enumerate(datasets):
+        # Dont-PFN: factual treatment and factual outcome in the query rows, same covariates.
+        torch.testing.assert_close(observational.y_target[i], d.y_in_ob)
+        torch.testing.assert_close(observational.X[i, 30:, 0], d.t_in_ob)
+        torch.testing.assert_close(observational.X[i, 30:, 1 : d.n_features], d.X_in[:, 1:])
+        torch.testing.assert_close(observational.X[i, :30, : d.n_features], d.X_ob)
 
 
 def test_adapter_rejects_mixed_sizes(datasets) -> None:  # decision D2

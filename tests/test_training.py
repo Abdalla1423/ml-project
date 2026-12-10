@@ -51,13 +51,19 @@ def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
 
 
 def test_dont_pfn_sees_the_same_data_as_do_pfn() -> None:  # req ms2 I6
-    """With the same seed both models get identical inputs; only the target outcomes differ."""
+    """Same datasets for both models; only the query rows' (treatment, outcome) pair differs.
+
+    Do-PFN: intervention value and outcome under it. Dont-PFN: factual treatment and factual outcome.
+    """
     do_config = _config(Path("unused"), target="interventional")
     dont_config = replace(do_config, target="observational")
     for step in range(3):
         do, dont = (sample_batch(PriorSampler(), 0, step, c) for c in (do_config, dont_config))
-        assert torch.equal(torch.nan_to_num(do.X), torch.nan_to_num(dont.X))
+        n = do.n_ob
+        assert torch.equal(torch.nan_to_num(do.X[:, :n]), torch.nan_to_num(dont.X[:, :n]))  # context
+        assert torch.equal(torch.nan_to_num(do.X[:, n:, 1:]), torch.nan_to_num(dont.X[:, n:, 1:]))
         assert torch.equal(do.y_ob, dont.y_ob) and do.n_ob == dont.n_ob
+    assert not torch.equal(do.X[:, n:, 0], dont.X[:, n:, 0])
     assert not torch.equal(do.y_target, dont.y_target)
 
 

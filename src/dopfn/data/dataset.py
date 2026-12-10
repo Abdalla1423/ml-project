@@ -12,7 +12,7 @@ class CausalDataset(NamedTuple):
 
     All tensors are ``float32`` on the CPU. The treatment is column 0 of ``X_ob`` and ``X_in``,
     with values in {0, 1}. Being a ``NamedTuple``, it unpacks like a plain tuple:
-    ``X_ob, y_ob, X_in, y_in, y_in_ob, cate = sample``.
+    ``X_ob, y_ob, X_in, y_in, y_in_ob, cate, t_in_ob = sample``.
 
     Attributes:
         X_ob: Observational covariates, shape ``(n_train, F)``.
@@ -23,6 +23,8 @@ class CausalDataset(NamedTuple):
         y_in_ob: Factual (observational) outcome of the query rows, ``(n_test,)``. For Dont-PFN.
         cate: Ground-truth effect ``y(do(1)) - y(do(0))`` with the query row's own noise,
             ``(n_test,)``. Same definition as the Do-PFN case studies (decision D8).
+        t_in_ob: Factual (observed) treatment of the query rows, ``(n_test,)``. ``y_in_ob`` is the
+            outcome under this treatment; Dont-PFN sees it instead of ``X_in[:, 0]``.
     """
 
     X_ob: torch.Tensor
@@ -31,6 +33,7 @@ class CausalDataset(NamedTuple):
     y_in: torch.Tensor
     y_in_ob: torch.Tensor
     cate: torch.Tensor
+    t_in_ob: torch.Tensor
 
     @property
     def n_train(self) -> int:
@@ -61,6 +64,7 @@ class CausalDataset(NamedTuple):
             "y_in": (n_in,),
             "y_in_ob": (n_in,),
             "cate": (n_in,),
+            "t_in_ob": (n_in,),
         }
         for name, shape in expected.items():
             value = getattr(self, name)
@@ -72,7 +76,6 @@ class CausalDataset(NamedTuple):
                 raise ValueError(f"{name} has dtype {value.dtype}, expected torch.float32")
             if not torch.isfinite(value).all():
                 raise ValueError(f"{name} contains NaN or inf")
-        for name in ("X_ob", "X_in"):
-            t = getattr(self, name)[:, 0]
+        for name, t in (("X_ob", self.X_ob[:, 0]), ("X_in", self.X_in[:, 0]), ("t_in_ob", self.t_in_ob)):
             if not ((t == 0) | (t == 1)).all():
-                raise ValueError(f"column 0 of {name} (treatment) must be binary in {{0, 1}}")
+                raise ValueError(f"treatment in {name} must be binary in {{0, 1}}")

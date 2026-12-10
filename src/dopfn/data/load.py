@@ -52,7 +52,7 @@ def load_data(
             ``/home/space/datasets/dopfn_case_studies``). Ignored for the prior.
 
     Returns:
-        Iterator over ``CausalDataset(X_ob, y_ob, X_in, y_in, y_in_ob, cate)`` (or whatever
+        Iterator over ``CausalDataset(X_ob, y_ob, X_in, y_in, y_in_ob, cate, t_in_ob)`` (or whatever
         ``transformation`` returns). The treatment is column 0 of ``X_ob`` and ``X_in``.
 
     Raises:

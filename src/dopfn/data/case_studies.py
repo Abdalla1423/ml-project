@@ -169,6 +169,7 @@ def split_case_study(
         y_in=raw["y_int"][qry].float(),
         y_in_ob=raw["y_obs"][qry].float(),
         cate=raw["cate"][qry].float(),
+        t_in_ob=raw["x_obs"][qry, 0].float(),
     )
 
 

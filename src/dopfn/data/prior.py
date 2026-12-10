@@ -236,6 +236,7 @@ class PriorSampler:
             exogenous = sample_exogenous(scm, n_in, generator)
             t_in = torch.randint(0, 2, (n_in,), generator=generator).to(X_ob.dtype)
             X_in, y_in_ob = build_features(propagate(scm, exogenous), graph, input_vars)
+            t_in_ob = X_in[:, 0].clone()  # factual treatment, for Dont-PFN
             X_in[:, 0] = t_in
             _, y0 = build_features(propagate(scm, exogenous, do_t=0.0), graph, input_vars)
             _, y1 = build_features(propagate(scm, exogenous, do_t=1.0), graph, input_vars)
@@ -248,6 +249,7 @@ class PriorSampler:
                 y_in=y_in.float(),
                 y_in_ob=y_in_ob.float(),
                 cate=(y1 - y0).float(),
+                t_in_ob=t_in_ob.float(),
             )
             if not all(torch.isfinite(v).all() for v in data):
                 continue
