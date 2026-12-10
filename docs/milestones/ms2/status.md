@@ -69,7 +69,9 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 - 2026-12-10 (B): Repairs: the GPU timing job failed on the authors' model (their Triton layer norm
   needs a C compiler, the TabPFN container has none); `AuthorsDoPFN` now uses their own PyTorch
   fallback in that case (same computation), job rerun. Baselines on the authors' prior test set moved
-  from 7d to 2h. Two leftover continuation jobs of finished runs cancelled.
+  from 7d to 2h. Two leftover continuation jobs of finished runs cancelled. The rerun then failed at fp16: the
+  fallback returned float32; it now casts back to the input dtype like their Triton path
+  (`docs/third-party.md`), timing rerun as 5448929.
 
 - 2026-12-10 (B): Paper-recipe timing: 0.18 s/step on an A100, about 13.5 h per run; Do and Dont
   queued. `make_ms2_report.py` follows the analysis plan: several result folders, ratio with 95%
