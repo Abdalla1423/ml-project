@@ -72,7 +72,11 @@ def run_method(method: str, seed: int, config: dict, out_dir: Path, device: str)
         n = config["n_prior_datasets"] if dataset.startswith("prior") else config.get("n_case_study_datasets")
         rows, predictions = [], {"y_in": [], "cate": []}
         for index, (sample, prediction, seconds) in enumerate(apply(estimator, test_datasets(dataset, n))):
-            scores = dataset_scores(sample.y_in.numpy(), sample.cate.numpy(), prediction.y_in, prediction.cate)
+            if np.isfinite(prediction.y_in).all() and np.isfinite(prediction.cate).all():
+                scores = dataset_scores(sample.y_in.numpy(), sample.cate.numpy(), prediction.y_in, prediction.cate)
+            else:  # no estimate (one treatment group in the context, see ``apply``)
+                scores = {"outcome_nmse": np.nan, "cate_nmse": np.nan, "ate_nmse": np.nan,
+                          "range": float(np.ptp(sample.y_in.numpy()))}
             rows.append({"method": method, "seed": seed, "dataset": dataset, "index": index, **scores,
                          "n_ob": len(sample.y_ob), "n_query": len(sample.y_in), "seconds": seconds})
             predictions["y_in"].append(prediction.y_in)

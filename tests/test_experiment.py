@@ -5,11 +5,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import torch
 import yaml
 
 import dopfn
 from dopfn.data import CASE_STUDIES
-from dopfn.experiment import METHODS, checkpoint_path, test_datasets, train_apply
+from dopfn.experiment import METHODS, apply, checkpoint_path, make_estimator, test_datasets, train_apply
 
 # A tiny training config (no prior file: PriorConfig defaults), so a test can train in seconds.
 TINY_TRAIN = {
@@ -95,3 +96,11 @@ def test_every_case_study_has_test_data() -> None:  # req I2; needs the converte
             assert sample.X_in.shape[0] == sample.y_in.shape[0] > 0
     except FileNotFoundError:
         pytest.skip("case studies not available locally ($DOPFN_CASE_STUDY_ROOT)")
+
+
+def test_no_estimate_when_the_context_has_one_treatment_group() -> None:  # R2 (authors' prior test set)
+    sample = next(test_datasets("prior", n_datasets=1))
+    one_group = sample._replace(X_ob=sample.X_ob.clone().index_fill_(1, torch.tensor([0]), 1.0))
+    (_, prediction, _), = apply(make_estimator("group-means"), [one_group])
+    assert np.isnan(prediction.y_in).all() and np.isnan(prediction.cate).all()
+    assert len(prediction.cate) == len(sample.y_in)

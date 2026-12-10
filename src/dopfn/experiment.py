@@ -149,16 +149,25 @@ def train_apply(
 def apply(estimator, samples: Iterable[CausalDataset]) -> Iterator[tuple[CausalDataset, Prediction, float]]:
     """Fit ``estimator`` on each dataset's observational rows and predict its query rows.
 
+    A method that cannot fit a context with only one treatment group (the observational baselines;
+    rare, e.g. 1 of 256 test datasets of the authors' prior) gets an all-NaN prediction there: no
+    estimate, and paired comparisons leave that dataset out.
+
     Yields:
         ``(sample, prediction, seconds)``; ``seconds`` is the wall time of fit + predict + predict_cate.
     """
     for sample in samples:
         start = time.perf_counter()
-        estimator.fit(sample.X_ob.numpy(), sample.y_ob.numpy())
-        X_in = sample.X_in.numpy()
-        prediction = Prediction(
-            np.asarray(estimator.predict(X_in), dtype=float),
-            np.asarray(estimator.predict_cate(X_in), dtype=float),
-        )
+        X_ob, X_in = sample.X_ob.numpy(), sample.X_in.numpy()
+        try:
+            estimator.fit(X_ob, sample.y_ob.numpy())
+            prediction = Prediction(
+                np.asarray(estimator.predict(X_in), dtype=float),
+                np.asarray(estimator.predict_cate(X_in), dtype=float),
+            )
+        except ValueError:
+            if np.unique(X_ob[:, 0]).size == 2:
+                raise
+            prediction = Prediction(np.full(len(X_in), np.nan), np.full(len(X_in), np.nan))
         yield sample, prediction, time.perf_counter() - start
 
