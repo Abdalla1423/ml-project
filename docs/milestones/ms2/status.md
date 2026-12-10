@@ -43,7 +43,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
 | S4, S5 | open | Tag `ms2`, ISIS. |
 
-## Run tracker (updated 2026-12-10, 18:55; cluster state from `squeue` and `outputs/health/notes.log`)
+## Run tracker (updated 2026-12-10, 19:15; cluster state from `squeue` and `outputs/health/notes.log`)
 
 | Runs | State | Expected |
 |---|---|---|
@@ -52,7 +52,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Authors' prior, 1.1M, 30k: Do-PFN s0-s4 | s0, s4 evaluated; s1, s3 training; s2 queued | about 23:30, then eval |
 | Authors' prior, 1.1M, 30k: Dont-PFN s0-s4 | s3, s4 trained (s4 evaluated); s0-s2 queued (5h) | about 23:30, then eval |
 | Baselines on the case studies and our prior test set | evaluated | done |
-| Baselines on the authors' prior test set | queued (7d, waiting for a node) | open; move if it stays stuck |
+| Baselines on the authors' prior test set | moved from 7d (no free node since 16:00) to 2h, job 5448667 | tonight |
 | Budget 100k, Do + Dont, both priors (seed 0) | Do running on both; Dont queued | 02:00-03:00 |
 | Size 7.35M at 30k, Do + Dont, both priors (seed 0) | authors' Do running; the rest queued | 00:30-03:00 |
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
@@ -65,6 +65,11 @@ Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
+
+- 2026-12-10 (B): Repairs: the GPU timing job failed on the authors' model (their Triton layer norm
+  needs a C compiler, the TabPFN container has none); `AuthorsDoPFN` now uses their own PyTorch
+  fallback in that case (same computation), job rerun. Baselines on the authors' prior test set moved
+  from 7d to 2h. Two leftover continuation jobs of finished runs cancelled.
 
 - 2026-12-10 (B): Paper-recipe timing: 0.18 s/step on an A100, about 13.5 h per run; Do and Dont
   queued. `make_ms2_report.py` follows the analysis plan: several result folders, ratio with 95%
