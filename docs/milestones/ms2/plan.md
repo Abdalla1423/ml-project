@@ -42,3 +42,131 @@ needs the configs.
 D10 (`train_apply` location and return format), D11 (TabPFN version and weights on the cluster),
 D12 (seeds and significance test). See `docs/decisions.md`. The ms1 decisions D1–D6, D8, D9 are
 implemented as proposed but still marked OPEN.
+
+## Run plan after the prior analysis (2026-12-10, proposal by B, to be reviewed)
+
+Background: `docs/paper-notes.md`, section "The authors' prior vs. ours"; decision D14.
+
+### What we know
+
+1. **First pilot (4000 steps, seed 0, median NMSE on the ms2 test data).** More confounding in our
+   prior (`confounder_prob` 0.8) hardly changes Do-PFN (CATE on Observed Confounder 0.022 -> 0.017,
+   other cases about equal). On the test set of our own prior our Do-PFN is about as good as the
+   authors' model (outcome 0.019 vs. 0.021); on the case studies it is 10-100x worse (CATE on
+   Back-Door 0.026 vs. 0.00007). So the gap is the SCM family of the case studies, not capacity.
+2. **Our Dont-PFN is trained wrongly (bug, found 2026-12-10).** With `train.target: observational`
+   the query rows keep the random intervention treatment `t_in` (`prior.py:239`) while the target is
+   the factual outcome `y_in_ob`, which arose under the factual treatment (`adapter.py:72`). The model
+   learns that the treatment column carries no information. The paper's Dont-PFN predicts
+   $p(y^{ob} \mid x^{ob}, D_{ob})$: query rows are ordinary observational rows with their factual
+   treatment. All Dont-PFN runs so far (main s0-s2, pilot) are invalid; Do-PFN runs are not affected.
+3. **Why the paper finds Do-PFN >> Dont-PFN even with an observed confounder.** In the case studies
+   $t$ is a threshold of $f(x_1) + \epsilon_t$ with tiny noise ($\sigma_\epsilon \approx 0.05$ vs.
+   $\sigma_{x_1}$ of 1-3), so $t$ is almost a deterministic function of $x_1$: at a given $x_1$ only
+   one treatment level is ever observed (no overlap). A regression on observational data (Dont-PFN,
+   S-learner) must extrapolate to the other level; Do-PFN learns from its prior what the outcome under
+   the unobserved level looks like. Our prior assigns the treatment softly (99% of rows have a
+   propensity in [0.1, 0.9]), so it never teaches this. The authors' prior does (threshold
+   binarization).
+4. **Cost.** 1.1M model: 4000 steps in about 21 min, 30000 steps in 1.5-2.7 h depending on the GPU.
+   7.35M model: not measured yet (estimate 4-8x per step).
+
+### Step 1: code (local, no cluster), about 3-4 h
+
+1. **Fix Dont-PFN.** Keep the factual treatment of the query rows in every sample (prior and case
+   studies); with `target: observational` the query rows get the factual treatment and the factual
+   outcome. Tests: Dont-PFN query treatment = factual treatment, Do-PFN query treatment = `t_in`;
+   `y_in_ob` equals $y_1$ where the factual treatment is 1 and $y_0$ where it is 0; covariates
+   identical for both models (I6).
+2. **The authors' prior as a second prior source** (D14 option b): `Do-PFN/priors/doscm.py` with its
+   two bugs fixed (marked `MODIFIED (dopfn replication)`, listed in `docs/third-party.md`), one SCM
+   per dataset, explicit seeds for numpy / random / torch per dataset, gaps closed as in the paper
+   notes (threshold rule `extreme`, Gaussian noise, $0.3 \cdot \mathrm{Beta}(1,5)$, factual query
+   covariates). Query rows are fresh units; both potential outcomes for the CATE; factual treatment
+   and outcome for Dont-PFN. Selected by the `data:` path of the training config
+   (`configs/data/prior_authors.yaml`). Tests as for our prior, plus graph statistics close to the
+   analysis (about 57% confounded, about a third of those hidden) and a check that the data
+   generation keeps up with training (6 workers).
+3. Evaluation: add the held-out test set of the authors' prior as a dataset (`prior_authors`).
+4. Training sizes stay as in `configs/train/do_pfn.yaml` (50-1000 context rows, 200 queries) in
+   every arm, so the pilot compares priors and model sizes at equal cost.
+
+### Step 2: pilot, 4000 steps, seed 0, about 3 h on the cluster
+
+| Run | Prior | Model | Slot | Time (est.) |
+|---|---|---|---|---|
+| P1 Do-PFN | ours | 1.1M | exists (`pilot-base/do-pfn-s0`, valid) | 0 |
+| P2 Do-PFN | authors | 1.1M | 2h | 20-30 min |
+| P3 Dont-PFN (fixed) | ours | 1.1M | 2h | 20 min |
+| P4 Dont-PFN (fixed) | authors | 1.1M | 2h, after P2 | 20-30 min |
+| P5 Do-PFN | ours | 7.35M | 5h, one piece | 1.5-3 h |
+| P6 Do-PFN | authors | 7.35M | 5h, one piece | 1.5-3 h |
+
+Each run is evaluated on the seven case studies (all 100 datasets) and both prior test sets, chained
+after its training. The pilot measures the step time of the 7.35M model, which sets the budget of
+step 3.
+
+### Expectations (written before the pilot)
+
+- **E1 (prior).** On the authors' prior, Do-PFN's case-study errors drop clearly (several times),
+  without reaching the authors' model (4000 vs. 262k steps).
+- **E2 (Do vs. Dont, sheet G1).** On the authors' prior, Do-PFN beats the fixed Dont-PFN clearly on
+  the six case studies with a link between treatment and covariates (no overlap, mediators, hidden
+  confounder) and is about equal on Common Effect, as in the paper. On our prior the gap is small
+  (soft treatment assignment, see "What we know" 3).
+- **E3 (size).** At 4000 steps the 7.35M model is at most slightly better; a larger model needs more
+  steps. The pilot only shows whether it learns faster per step and what a step costs.
+
+### Decision rules (fixed before the pilot)
+
+Primary metric: CATE NMSE (sheet G2); secondary: outcome NMSE. "A clearly better than B": on the
+700 case-study datasets (seed 0), the paired Wilcoxon signed-rank test gives p < 0.01 **and** the
+median of the per-dataset ratio A/B is at most 0.8, **and** A's outcome NMSE is not worse (median
+ratio at most 1.1).
+
+1. **Prior:** the authors' prior if P2 is clearly better than P1, else ours.
+2. **Size:** 7.35M if the 7.35M run on the chosen prior is clearly better than the 1.1M run, else
+   1.1M. If 7.35M wins, also compare the validation curves: still falling steeply at 4000 steps means
+   more steps pay off.
+3. **Steps and seeds:** 1.1M: 30000 steps (ms1 curve: still slowly improving, 1.5-2.7 h per run),
+   5 seeds (D12). 7.35M: as many steps as fit into about 1.5 days of cluster time for all runs, from
+   the measured step time; 3 seeds if one run takes more than 8 h, else 5.
+4. **Our prior wins (rule 1 fails):** the Do-PFN runs s0-s4 stay valid (finish s0, s3, s4); only
+   Dont-PFN s0-s4 are retrained with the fix. The report explains why our prior does not show the
+   paper's effect (paper notes, "What we know" 3).
+
+The rules are applied to seed 0 only; the main runs then give seeds and significance for the report
+(D12).
+
+### Step 3: main runs (after the decision)
+
+| Outcome | Runs | Cluster time (est.) |
+|---|---|---|
+| our prior, 1.1M | finish Do s0, s3, s4; Dont s0-s4 (fixed) | 4-6 h |
+| authors' prior, 1.1M | Do + Dont, 5 seeds, 30000 steps | 6-10 h |
+| authors' prior (or ours), 7.35M | Do + Dont, 3-5 seeds, steps from the pilot | 1-2 days |
+
+Slots per user: 2h x2, 5h x2, 2d x1, 7d x1. Long runs go on 5h/2d/7d (one piece), the rest on 2h
+with resume chains (`DOPFN_AFTER`). Each evaluation is chained after its training.
+
+### Step 4: evaluation and report material
+
+All methods (Do, Dont, S- and T-learner, group means, authors' Do-PFN) on the seven case studies and
+the prior test set of the chosen prior (`evaluate_ms2.py`), then `make_ms2_report.py`. The S-/T-learner
+evaluation of the case studies does not depend on the decision and can run now; the prior test set
+part is redone if the prior changes. About 1-2 h.
+
+### Cluster housekeeping (after approval)
+
+- Cancel the invalid Dont-PFN jobs: `dont-pfn-s2` (running, 7d), the held `dont-pfn-s0`
+  continuation, `dont-pfn-s3`, `dont-pfn-s4`, and the held main evaluation (resubmitted after step 3).
+- Keep `do-pfn-s0` continuation, `do-pfn-s3`, `do-pfn-s4` on hold until the decision.
+- Release the S-/T-learner evaluation now.
+
+### Risks
+
+- The authors' prior code may be slow (Python loops); if data generation cannot keep up, sample in
+  more worker processes or cache datasets.
+- Gaps in the authors' code (paper notes) mean "the authors' prior" is our closest reconstruction,
+  not their exact training data. The report says so.
+- 4000-step pilots favour fast learners; the decision on size is therefore conservative.

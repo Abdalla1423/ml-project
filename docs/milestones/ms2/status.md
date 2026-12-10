@@ -5,6 +5,14 @@ Reference requirement IDs from `requirements.md` (e.g. I1, R3).
 
 ## Log
 
+- 2026-12-10 (B): Prior analysis recorded (`docs/paper-notes.md`, "The authors' prior vs. ours";
+  D14 open; D7: supervisor allows all Do-PFN / Do-PFN-prior code). **Bug found: Dont-PFN was trained
+  with the random intervention treatment in its query rows but the factual outcome as target**, so all
+  Dont-PFN runs so far are invalid (Do-PFN runs are fine). First pilot: more confounding in our prior
+  hardly helps; our Do-PFN matches the authors' model on our prior but is 10-100x worse on the case
+  studies. Run plan with expectations and decision rules in `plan.md` ("Run plan after the prior
+  analysis"), waiting for review. Large heuristic pilot run cancelled.
+
 - 2026-12-10 (B): Pilot before deciding on the prior and the model size. Early check: our Do-PFN
   is not better than Dont-PFN on the confounder case studies, while the authors' model is far better.
   Likely cause: our prior has a confounder of t and y in only 28% of datasets but a mediator in 82%.
