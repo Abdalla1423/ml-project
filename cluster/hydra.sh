@@ -1,7 +1,8 @@
 #!/bin/bash
 # One entry point for everything on the Hydra cluster (shared). Run from the repo on hydra:
 #
-#   bash cluster/hydra.sh setup          # once: build the container (CPU job, ~15 min)
+#   bash cluster/hydra.sh setup [--tabpfn]  # once: build the container (CPU job, ~15 min);
+#                                        # --tabpfn: TabPFN container for the ms2 baselines
 #   bash cluster/hydra.sh test           # run pytest on a CPU node (max 15 min)
 #   bash cluster/hydra.sh data           # case studies -> /home/space/datasets/dopfn_case_studies
 #   bash cluster/hydra.sh smoke          # 10-minute training test on a GPU
@@ -20,6 +21,8 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 SIF=${DOPFN_SIF:-$HOME/containers/dopfn.sif}
+# ms2: TabPFN (v2) needs scikit-learn < 1.7, so the S-/T-learner run in their own container (D11).
+TABPFN_SIF=${DOPFN_TABPFN_SIF:-$HOME/containers/dopfn-tabpfn.sif}
 export DOPFN_CASE_STUDY_ROOT=${DOPFN_CASE_STUDY_ROOT:-/home/space/datasets/dopfn_case_studies}
 export PYTHONPATH="$PWD/src:$PWD/Do-PFN-prior"
 DO_PFN_URL=https://github.com/jr2021/Do-PFN
@@ -36,7 +39,7 @@ for tool in sbatch squeue; do
 done
 
 usage() {
-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -76,16 +79,23 @@ shift
 
 case "$cmd" in
 setup)
-    if [[ -f "$SIF" ]]; then
-        echo "Container already exists: $SIF (delete it to rebuild after dependency changes)."
+    image=$SIF def=cluster/dopfn.def job_name=setup
+    if [[ "${1:-}" == --tabpfn ]]; then
+        image=$TABPFN_SIF def=cluster/dopfn-tabpfn.def job_name=setup-tabpfn
+    fi
+    if [[ -f "$image" ]]; then
+        echo "Container already exists: $image (delete it to rebuild after dependency changes;"
+        echo "not while jobs use it: build under another name via DOPFN_SIF / DOPFN_TABPFN_SIF)."
         exit 0
     fi
-    mkdir -p "$(dirname "$SIF")"
-    submit setup --partition=cpu-2h --ntasks-per-node=4 <<EOF
+    mkdir -p "$(dirname "$image")"
+    submit "$job_name" --partition=cpu-2h --ntasks-per-node=4 <<EOF
 $header
+# The bind path set in the header breaks the build: /home/space does not exist in the image yet.
+unset APPTAINER_BINDPATH
 export APPTAINER_CACHEDIR=/tmp/\$USER-apptainer-cache APPTAINER_TMPDIR=/tmp
-apptainer build "$SIF" cluster/dopfn.def || apptainer build --fakeroot "$SIF" cluster/dopfn.def
-echo "Container ready: $SIF"
+apptainer build "$image" $def || apptainer build --fakeroot "$image" $def
+echo "Container ready: $image"
 EOF
     ;;
 

@@ -42,3 +42,52 @@ def test_treatment_only_data(estimator: type) -> None:
     model = estimator().fit(np.array([[0], [1]]), np.array([5, 9]))
     np.testing.assert_allclose(model.predict(np.array([[1], [0]])), [9, 5])
     np.testing.assert_allclose(model.predict_cate(np.array([[1], [0]])), [4, 4])
+
+
+# --- ms2: S- and T-learner (requirement IDs refer to docs/milestones/ms2/requirements.md) ---------
+
+from sklearn.linear_model import LinearRegression  # noqa: E402
+
+from dopfn.baselines import SLearner, TLearner  # noqa: E402
+
+
+def _linear_data(effect, n: int = 400, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
+    """Confounded data y = 2x + t * effect(x) + noise, with treatment more likely for large x."""
+    rng = np.random.default_rng(seed)
+    x = rng.normal(size=n)
+    t = (rng.uniform(size=n) < 1 / (1 + np.exp(-2 * x))).astype(float)
+    y = 2 * x + t * effect(x) + 0.01 * rng.normal(size=n)
+    return np.column_stack([t, x]), y
+
+
+def test_s_learner_recovers_constant_effect_without_mutating_x() -> None:  # req ms2 R2
+    X, y = _linear_data(lambda x: 3.0)
+    model = SLearner(LinearRegression()).fit(X, y)
+    X_query = X[:50].copy()
+    np.testing.assert_allclose(model.predict_cate(X_query), 3.0, atol=0.01)
+    np.testing.assert_array_equal(X_query, X[:50])
+    np.testing.assert_allclose(model.predict(X_query), y[:50], atol=0.05)
+
+
+def test_t_learner_recovers_heterogeneous_effect() -> None:  # req ms2 R2
+    X, y = _linear_data(lambda x: 1 + 2 * x)
+    model = TLearner(LinearRegression()).fit(X, y)
+    np.testing.assert_allclose(model.predict_cate(X[:50]), 1 + 2 * X[:50, 1], atol=0.01)
+    np.testing.assert_allclose(model.predict(X[:50]), y[:50], atol=0.05)
+
+
+def test_t_learner_needs_both_arms() -> None:
+    X, y = _linear_data(lambda x: 1.0, n=40)
+    X[1:, 0] = 0
+    with pytest.raises(ValueError):
+        TLearner(LinearRegression()).fit(X, y)
+
+
+@pytest.mark.parametrize("learner", [SLearner, TLearner])
+def test_learners_with_tabpfn(learner: type) -> None:  # req ms2 R2, D11; needs TabPFN and its weights
+    pytest.importorskip("tabpfn")
+    X, y = _linear_data(lambda x: 1 + x, n=100)
+    model = learner().fit(X, y)
+    cate = model.predict_cate(X[:20])
+    assert cate.shape == (20,) and np.isfinite(cate).all()
+    assert np.mean((cate - (1 + X[:20, 1])) ** 2) < 0.5

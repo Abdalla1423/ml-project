@@ -1,5 +1,9 @@
-"""Baselines (owner: Person C). Every baseline exposes ``fit`` / ``predict`` / ``predict_cate``."""
+"""Baselines (owner: Person C; ms2 additions by B, see docs/milestones/ms2/plan.md).
 
+Every baseline exposes ``fit`` / ``predict`` / ``predict_cate``.
+"""
+
+from dopfn.baselines.metalearners import SLearner, TLearner, tabpfn_regressor
 from dopfn.baselines.simple import GroupMeanDifference, ObservationalRegression
 
-__all__ = ["GroupMeanDifference", "ObservationalRegression"]
+__all__ = ["GroupMeanDifference", "ObservationalRegression", "SLearner", "TLearner", "tabpfn_regressor"]
