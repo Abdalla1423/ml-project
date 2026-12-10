@@ -11,6 +11,8 @@
 #                                        # (2 h job; --long: 5 h; P: 2h/5h/2d/7d); again = continue; --name = separate
 #                                        # run in outputs/train/NAME; --cpus = CPU cores (default 8);
 #                                        # --seed = override the config seed (data and init)
+#   bash cluster/hydra.sh train-pack [--partition P] [--cpus-per-run N] --label L NAME:SEED:CONFIG...
+#                                        # several runs in one job, one GPU each (only jobs are limited)
 #   bash cluster/hydra.sh evaluate [--name NAME]  # trained model vs. baselines -> outputs/eval/NAME
 #   bash cluster/hydra.sh evaluate-ms2 [--partition P|--cpu] [--config F] [METHOD...]  # ms2 -> outputs/eval/ms2
 #   bash cluster/hydra.sh status         # your jobs and the end of the newest log
@@ -55,7 +57,7 @@ for tool in sbatch squeue; do
 done
 
 usage() {
-    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
 }
 
@@ -176,6 +178,59 @@ nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 apptainer exec --nv "$SIF" python scripts/train.py --config configs/train/debug.yaml \\
     --device cuda --num-workers 2 --max-minutes 10 --out-dir outputs/train/smoke
 echo "Smoke test passed: outputs/train/smoke"
+EOF
+    ;;
+
+train-pack)
+    need_container
+    # Several training runs in one job, one GPU each: the teaching partitions limit the number of
+    # jobs per account (2h: 2, 5h: 2, 2d: 1, 7d: 1), not the GPUs per job. Each run is NAME:SEED:CONFIG
+    # (as train --name NAME --seed SEED CONFIG), with its own log logs/train-NAME-JOBID.out. Runs
+    # continue from their checkpoint, so the same pack again (DOPFN_AFTER) continues all of them.
+    use_partition 2h
+    cpus_per_run=4  # 3 data workers: our prior needs ~7 ms per dataset, far below a training step
+    label="" runs=()
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+        --partition) use_partition "${2:-}"; shift ;;
+        --cpus-per-run)
+            cpus_per_run=${2:-}
+            [[ "$cpus_per_run" =~ ^[1-9][0-9]*$ ]] || { echo "--cpus-per-run needs a number" >&2; exit 1; }
+            shift
+            ;;
+        --label)
+            label=${2:-}
+            [[ "$label" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "--label needs letters, digits, - or _" >&2; exit 1; }
+            shift
+            ;;
+        -*) echo "Unknown option: $1" >&2; exit 1 ;;
+        *) runs+=("$1") ;;
+        esac
+        shift
+    done
+    [[ -n "$label" && ${#runs[@]} -gt 0 ]] || { echo "Need --label and at least one NAME:SEED:CONFIG" >&2; exit 1; }
+    launches=""
+    for i in "${!runs[@]}"; do
+        IFS=: read -r name seed config <<<"${runs[$i]}"
+        [[ "$name" =~ ^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?$ ]] || { echo "Bad run name in ${runs[$i]}" >&2; exit 1; }
+        [[ "$seed" =~ ^[0-9]+$ ]] || { echo "Bad seed in ${runs[$i]}" >&2; exit 1; }
+        [[ -f "$config" ]] || { echo "Config not found: $config" >&2; exit 1; }
+        log="logs/train-${name//\//-}-\${SLURM_JOB_ID}.out"
+        launches+="(export CUDA_VISIBLE_DEVICES=\${gpus[$i]}; echo \"run $name on GPU \${gpus[$i]}\"; nvidia-smi -i \${gpus[$i]} --query-gpu=name --format=csv,noheader || true; apptainer exec --nv \"$SIF\" python scripts/train.py --config \"$config\" --device cuda --resume --max-minutes $minutes --out-dir \"outputs/train/$name\" --num-workers $((cpus_per_run - 1)) --seed $seed; echo \"Results in outputs/train/$name\") > \"$log\" 2>&1 &
+pids+=(\$!)
+"
+    done
+    n=${#runs[@]}
+    submit "pack-$label" --partition=$partition --gpus-per-node=$n --ntasks-per-node=$((n * cpus_per_run)) --mem=$((n * 8))G <<EOF
+$header
+IFS=, read -r -a gpus <<<"\${CUDA_VISIBLE_DEVICES}"
+echo "GPUs: \${CUDA_VISIBLE_DEVICES}"
+pids=()
+$launches
+failed=0
+for pid in "\${pids[@]}"; do wait "\$pid" || failed=1; done
+echo "pack done (failed=\$failed)"
+exit \$failed
 EOF
     ;;
 
