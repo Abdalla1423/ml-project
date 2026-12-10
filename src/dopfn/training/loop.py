@@ -64,6 +64,9 @@ class TrainConfig:
         max_minutes: Stop cleanly after this wall time (before a SLURM limit); ``None``: no limit.
         activation_checkpointing: Recompute layer activations in the backward pass (same result,
             less GPU memory, slower); needed for the 7.35M model on many-column priors.
+        mixed_precision: Run the training forward pass in bfloat16 (autocast; the loss and the
+            weights stay float32), as the authors did (``train_mixed_precision``). About 2x faster
+            and half the activation memory on A100s. Validation always runs in float32.
         out_dir: Output directory for metrics, checkpoints and the loss curve.
         seed: Base seed.
         device: ``"auto"`` (CUDA if available, else CPU), ``"cuda"``, ``"mps"`` or ``"cpu"``.
@@ -89,6 +92,7 @@ class TrainConfig:
     num_workers: int = 0
     max_minutes: float | None = None
     activation_checkpointing: bool = False
+    mixed_precision: bool = False
     out_dir: str = "outputs/train"
     seed: int = 0
     device: str = "auto"
@@ -408,7 +412,9 @@ def train(model: Model, config: TrainConfig, resume: bool = False) -> dict[str, 
     for step, batch in loader:
         X, y_ob = batch.X.to(device), batch.y_ob.to(device)
         y_target = normalize_y(batch.y_target.to(device), y_ob)
-        loss = nll_loss(model(X, y_ob), y_target, model.bar)
+        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=config.mixed_precision):
+            logits = model(X, y_ob)
+        loss = nll_loss(logits.float(), y_target, model.bar)
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), config.grad_clip)

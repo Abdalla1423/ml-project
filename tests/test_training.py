@@ -4,6 +4,7 @@ or to ms2 where marked."""
 from dataclasses import replace
 from pathlib import Path
 
+import math
 import pytest
 import torch
 
@@ -33,7 +34,7 @@ def test_train_config_defaults() -> None:
 
 
 def test_yaml_configs_load() -> None:
-    pilots = [f"pilot/{p.stem}" for p in sorted((REPO_ROOT / "configs/train/pilot").glob("*.yaml"))]
+    pilots = [f"{p.parent.name}/{p.stem}" for d in ("pilot", "budget") for p in sorted((REPO_ROOT / "configs/train" / d).glob("*.yaml"))]
     for name in ("default", "debug", "do_pfn", "dont_pfn", "do_pfn_authors", "dont_pfn_authors", *pilots):
         model_config, config = load_train_config(REPO_ROOT / "configs/train" / f"{name}.yaml")
         Model.from_config(model_config)
@@ -153,3 +154,11 @@ def test_training_runs_on_the_authors_prior(tmp_path: Path) -> None:  # decision
     assert state["train_config"]["prior"]["source"] == "authors"
     _, config = load_train_config(REPO_ROOT / "configs/train/pilot/authors_do.yaml")
     assert isinstance(config.prior, AuthorsPriorConfig)
+
+
+def test_training_runs_in_mixed_precision(tmp_path: Path) -> None:
+    """bf16 autocast with activation checkpointing: training runs, weights stay float32."""
+    model = Model(**MODEL)
+    history = train(model, _config(tmp_path, mixed_precision=True, activation_checkpointing=True))
+    assert all(math.isfinite(v) for v in history["train"] + history["val"])
+    assert all(p.dtype == torch.float32 for p in model.parameters())
