@@ -1,0 +1,10 @@
+# ms2 budget run (plan.md): Do-PFN seed 0 in outputs/train/budget-authors-large-30k/, on both prior test sets and the
+# case studies, as the pilots (configs/eval/pilot_*.yaml).
+datasets: [prior, prior_authors, observed_confounder, observed_mediator, confounder_mediator,
+           unobserved_confounder, backdoor_criterion, frontdoor_criterion, common_effect]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  do-pfn: [0]
+checkpoint_dir: outputs/train/budget-authors-large-30k
+out_dir: outputs/eval/budget-authors-large-30k
