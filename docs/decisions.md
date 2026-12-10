@@ -142,7 +142,8 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
 - **Affected modules:** baselines, evaluation
 
 ### D12: Seeds and significance test
-- **Status:** OPEN
+- **Status:** AGREED (Abdalla, 2026-12-10): as proposed, plus the "holds" rule in `ms2/plan.md`
+  ("Analysis plan")
 - **Raised in:** ms2
 - **Question:** How many training seeds for Do-PFN and Dont-PFN, and how to test whether differences
   are significant?
@@ -190,8 +191,8 @@ Status values: `OPEN` (not agreed), `AGREED`, `SUPERSEDED` (link the replacement
 - **Affected modules:** data, training, report (Methodology: where and why we differ from the paper)
 
 ### D15: Scope of the ms2 result runs
-- **Status:** OPEN (proposed by B on 2026-12-10, runs started; how our prior is used in the argument
-  is still to be discussed)
+- **Status:** AGREED (Abdalla, 2026-12-10), with Dont-PFN partners for every budget and size run and
+  the paper-recipe pair as a second step (`ms2/plan.md`, "Current state", "Analysis plan")
 - **Raised in:** ms2
 - **Question:** Which models, priors, budgets and seeds make up the results of the report?
 - **Proposal:** the sheet asks for small scale on the ms1 prototype, so the result runs are the ms1

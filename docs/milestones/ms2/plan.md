@@ -18,12 +18,44 @@ Do-PFN's error alone) and 7.35M parameters at 30k steps (bf16, Do-PFN and Dont-P
 (`configs/train/budget/`). Question they answer: would more steps or a bigger model change the
 qualitative findings? Not used for the main tables.
 
-**Dropped:** large-model result runs, learning-rate / warmup sweeps. **Candidate second step**
-(after the result runs and report material): one run with the authors' training recipe on the
-authors' prior (recipe in `docs/paper-notes.md`); not decided.
+**Dropped:** large-model result runs, learning-rate / warmup sweeps.
 
-**Open before the report material:** the analysis plan (what exactly is compared and tested, how our
-prior is used in the argument); D12 (seeds, test). Requirement-by-requirement state: `status.md`.
+**Second step: paper recipe** (agreed 2026-12-10). Our 7.35M model with the authors' training
+recipe from their checkpoint (`configs/train/paper/{do,dont}_pfn.yaml`): 262144 steps, 4 datasets
+of 2200 rows per step (query rows = 2200 - context rows, paper Algorithm 1, `train.n_rows`), lr
+8.5e-5, warmup 32768 steps, cosine to 0, 100 bins, bf16, authors' prior. Do-PFN and Dont-PFN, seed
+0. What it answers: does Do vs. Dont hold at the paper's budget, and how much of the gap to the
+authors' model is budget and recipe? Not copied (pipeline not released): their tokens (one per row
+group, ours one per cell), feature rotation, quantization; the prior is our reconstruction
+(`docs/paper-notes.md`). Order: 20-minute timing test (`paper-timing/do-pfn-s0`), then both runs
+if one run takes at most about 2 days; finished by 12-16 at the latest.
+
+### Analysis plan (agreed 2026-12-10)
+
+Main result: the authors' prior. Second result: our (ms1) prior, used to argue that the prior is
+the reason the finding does not hold for the ms1 prototype (same model, budget and seeds; only the
+prior differs). Budget, size and paper-recipe runs go to Methodology / Discussion.
+
+- **Unit:** one test dataset (100 per case study, 256 per prior test set). A method's error on a
+  dataset is the mean over its seeds (Do/Dont: 5 training seeds; S-/T-learner: 3 TabPFN seeds).
+- **G1 / R3:** outcome NMSE per case study; box plots of Do-PFN, Dont-PFN, S-learner (= the
+  paper's TabPFN v2 baseline), group means, the authors' model as reference.
+- **G2 / R4:** CATE NMSE per case study, all methods; the six case studies without a hidden
+  confounder grouped apart from Unobserved Confounder (D13).
+- **Numbers per comparison:** median [95% bootstrap CI] ± seed std; share of datasets where Do-PFN
+  is better; median per-dataset ratio. Paired Wilcoxon over datasets, Holm over the seven case
+  studies (D12).
+- **"Holds" rule (fixed before all seeds are in):** a difference counts if p_Holm < 0.01 and the
+  same direction holds in at least 4 of 5 seeds (the test run per seed). "No difference" (Common
+  Effect) is reported as the ratio with its 95% interval, not as p > 0.05.
+- **Both priors at a glance:** one figure with the Do/Dont ratio per case study, our prior next to
+  the authors' prior.
+- **Budget and size:** Do/Dont ratio and Do-PFN error at 4k / 30k / 100k steps and 1.1M vs. 7.35M
+  (seed 0); plus the paper-recipe pair. Question: does any of them change the qualitative finding?
+- **R6:** best, median and worst case-study datasets of Do-PFN (authors' prior, seed-mean CATE
+  NMSE); for the worst: case study, context rows, treated share, what the predictions show.
+- **Cost:** training minutes from the logs; inference time of every method on the same GPU (small
+  timing job), plus the evaluation times on CPU nodes with the hardware named.
 
 Older sections below are kept as the record of how we got here (expectations and rules written
 before the pilot, pilot results, bugs found); where they conflict with this section, this section

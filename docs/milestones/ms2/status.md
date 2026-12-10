@@ -43,7 +43,33 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
 | S4, S5 | open | Tag `ms2`, ISIS. |
 
+## Run tracker (updated 2026-12-10, 18:05; cluster state from `squeue` and `outputs/health/notes.log`)
+
+| Runs | State | Expected |
+|---|---|---|
+| Our prior, 1.1M, 30k: Do-PFN s0-s4 | trained and evaluated | done |
+| Our prior, 1.1M, 30k: Dont-PFN s0-s4 | s2 evaluated, s4 training, s0/s1/s3 queued (2h) | about 23:30, then eval |
+| Authors' prior, 1.1M, 30k: Do-PFN s0-s4 | s0, s4 evaluated; s1, s3 training; s2 queued | about 23:30, then eval |
+| Authors' prior, 1.1M, 30k: Dont-PFN s0-s4 | s3, s4 trained (s4 evaluated); s0-s2 queued (5h) | about 23:30, then eval |
+| Baselines on the case studies and our prior test set | evaluated | done |
+| Baselines on the authors' prior test set | queued (7d, waiting for a node) | open; move if it stays stuck |
+| Budget 100k, Do + Dont, both priors (seed 0) | Do running on both; Dont queued | 02:00-03:00 |
+| Size 7.35M at 30k, Do + Dont, both priors (seed 0) | authors' Do running; the rest queued | 00:30-03:00 |
+| Paper recipe: timing test | queued (2h, 20 min) | tonight |
+| Paper recipe: Do + Dont (seed 0) | after the timing test | 12-12 to 12-14 (to be measured) |
+
+Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
+`outputs/health/notes.log` on Hydra.
+
+**Next joint review (Abdalla + B): 2026-12-11 morning.** All result runs, budget and size pairs
+evaluated: G1/G2 per prior, does budget or size change the finding, paper-recipe step time.
+
 ## Log
+
+- 2026-12-10 (B): Analysis plan agreed (`plan.md`, "Analysis plan"; D12, D15 agreed). Dont-PFN
+  partners added for the 100k and 7.35M budget runs (`configs/train/budget/*_dont.yaml`). Paper
+  recipe prepared: `train.n_rows` (fixed rows per dataset, query rows = the rest, Algorithm 1),
+  `configs/train/paper/`, `hydra.sh train --max-minutes`; timing test queued. Run tracker above.
 
 - 2026-12-10 (B): Requirements check (table above). Docs brought up to date: `plan.md` "Current
   state" (scope, what is evidence only, what is dropped), D15 (scope, open), D14 and D11 updated,
