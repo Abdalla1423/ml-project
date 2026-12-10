@@ -76,9 +76,15 @@ def test_t_learner_recovers_heterogeneous_effect() -> None:  # req ms2 R2
     np.testing.assert_allclose(model.predict(X[:50]), y[:50], atol=0.05)
 
 
-def test_t_learner_needs_both_arms() -> None:
+def test_t_learner_predicts_a_tiny_arm_by_its_mean() -> None:  # ms2: case studies with 1 treated unit
     X, y = _linear_data(lambda x: 1.0, n=40)
-    X[1:, 0] = 0
+    X[:, 0] = 0
+    X[0, 0] = 1  # a single treated row
+    model = TLearner(LinearRegression()).fit(X, y)
+    assert model.fallback_arms_ == [1]
+    np.testing.assert_allclose(model.predict(X[:1]), y[:1])  # treated arm: its only outcome
+    np.testing.assert_allclose(model._arm_predictions(X[:3])[1], np.full(3, y[0]))
+    X[0, 0] = 0  # no treated row at all
     with pytest.raises(ValueError):
         TLearner(LinearRegression()).fit(X, y)
 

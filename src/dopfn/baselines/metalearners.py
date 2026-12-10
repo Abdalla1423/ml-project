@@ -11,6 +11,7 @@ without TabPFN; ``None`` means TabPFN (v2), see ``tabpfn_regressor`` and decisio
 from typing import Any
 
 import numpy as np
+from sklearn.dummy import DummyRegressor
 from sklearn.base import BaseEstimator, clone
 from sklearn.utils.validation import check_is_fitted
 
@@ -83,18 +84,22 @@ class TLearner(BaseEstimator):
     def fit(self, X_ob: np.ndarray, y_ob: np.ndarray) -> "TLearner":
         """Fit the control model on rows with t=0 and the treated model on rows with t=1.
 
-        Raises:
-            ValueError: If an arm has fewer than ``MIN_GROUP_SIZE`` rows.
+        An arm with fewer than ``MIN_GROUP_SIZE`` rows (some case-study contexts have a single
+        treated or control unit) cannot be regressed on; it is predicted by the mean outcome of its
+        rows. ``fallback_arms_`` lists such arms. Empty arms are rejected (both groups are needed).
         """
         X_ob, y_ob = _observations(X_ob, y_ob)
         if X_ob.shape[1] < 2:
             raise ValueError("The T-learner needs at least one covariate besides the treatment.")
         base = tabpfn_regressor() if self.base_learner is None else self.base_learner
-        self.models_ = []
+        self.models_, self.fallback_arms_ = [], []
         for t in (0, 1):
             arm = X_ob[:, 0] == t
             if arm.sum() < MIN_GROUP_SIZE:
-                raise ValueError(f"Treatment arm t={t} has {arm.sum()} rows; need {MIN_GROUP_SIZE}.")
+                self.fallback_arms_.append(t)
+                value = float(y_ob[arm].mean())
+                self.models_.append(DummyRegressor(strategy="constant", constant=value).fit(X_ob[:1, 1:], [value]))
+                continue
             self.models_.append(clone(base).fit(X_ob[arm, 1:], y_ob[arm]))
         self.n_features_in_ = X_ob.shape[1]
         return self
