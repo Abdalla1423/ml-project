@@ -20,6 +20,7 @@ Copyright the nanoTabPFN authors, Apache License 2.0, see ``docs/third-party.md`
 from dataclasses import asdict, dataclass
 
 import torch
+import torch.utils.checkpoint
 import torch.nn.functional as F
 from torch import nn
 
@@ -148,6 +149,9 @@ class Model(torch.nn.Module):
         self.bar = BarDistribution(
             torch.linspace(-DEFAULT_BORDER_RANGE, DEFAULT_BORDER_RANGE, n_bins + 1)
         )
+        # Recompute each layer in the backward pass instead of storing its activations (same
+        # result, less memory, about a third slower). A training option, not part of ModelConfig.
+        self.activation_checkpointing = False
 
     def set_borders(self, borders: torch.Tensor) -> None:
         """Set the bin borders of the output distribution, shape ``(n_bins + 1,)``."""
@@ -197,6 +201,10 @@ class Model(torch.nn.Module):
 
         h = torch.cat([x, y], dim=2)  # (b, r, f + 1, d_model)
         column_padding = torch.cat([padding, padding.new_zeros(b, 1)], dim=1)
+        recompute = self.activation_checkpointing and self.training and torch.is_grad_enabled()
         for layer in self.layers:
-            h = layer(h, n_ob, column_padding)
+            if recompute:
+                h = torch.utils.checkpoint.checkpoint(layer, h, n_ob, column_padding, use_reentrant=False)
+            else:
+                h = layer(h, n_ob, column_padding)
         return self.decoder(h[:, n_ob:, -1])

@@ -72,6 +72,21 @@ def test_all_parameters_get_gradients(model: Model) -> None:  # req M4
         assert p.grad.abs().sum() > 0, name
 
 
+
+def test_activation_checkpointing_gives_the_same_gradients() -> None:
+    torch.manual_seed(0)
+    model = Model(**SMALL).train()
+    X, y_ob = _table()
+    target = torch.randn(2, 10)
+    grads = []
+    for recompute in (False, True):
+        model.zero_grad()
+        model.activation_checkpointing = recompute
+        nll_loss(model(X, y_ob), target, model.bar).backward()
+        grads.append([p.grad.clone() for p in model.parameters()])
+    for g0, g1 in zip(*grads):
+        torch.testing.assert_close(g0, g1)
+
 def test_treatment_column_is_special(model: Model) -> None:  # req M5
     X, y_ob = _table()
     out = model(X, y_ob)

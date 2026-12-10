@@ -62,6 +62,8 @@ class TrainConfig:
         checkpoint_every: Save ``checkpoint_latest.pt`` every this many steps.
         num_workers: Data-generating worker processes (0: main process).
         max_minutes: Stop cleanly after this wall time (before a SLURM limit); ``None``: no limit.
+        activation_checkpointing: Recompute layer activations in the backward pass (same result,
+            less GPU memory, slower); needed for the 7.35M model on many-column priors.
         out_dir: Output directory for metrics, checkpoints and the loss curve.
         seed: Base seed.
         device: ``"auto"`` (CUDA if available, else CPU), ``"cuda"``, ``"mps"`` or ``"cpu"``.
@@ -86,6 +88,7 @@ class TrainConfig:
     checkpoint_every: int = 1000
     num_workers: int = 0
     max_minutes: float | None = None
+    activation_checkpointing: bool = False
     out_dir: str = "outputs/train"
     seed: int = 0
     device: str = "auto"
@@ -387,6 +390,7 @@ def train(model: Model, config: TrainConfig, resume: bool = False) -> dict[str, 
             (out_dir / METRICS_FILE).unlink()
         model.set_borders(compute_borders(config, model.config.n_bins))
     model.to(device).train()
+    model.activation_checkpointing = config.activation_checkpointing
 
     val_batches = validation_batches(config)
     history: dict[str, list[float]] = {"step": [], "train": [], "val_step": [], "val": []}

@@ -32,4 +32,5 @@ train:
   checkpoint_every: 500
   num_workers: 6
   max_minutes: null
+  activation_checkpointing: true   # our prior has up to ~30 columns: without it > 80 GB GPU memory
   out_dir: outputs/train/base_large_do
