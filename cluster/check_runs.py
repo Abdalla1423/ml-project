@@ -115,6 +115,12 @@ def num(v: str) -> float:
         return math.nan
 
 
+def finite_median(values) -> float:
+    """Median of the finite values (NaN = no estimate; statistics.median mis-sorts NaN)."""
+    finite = [v for v in values if math.isfinite(v)]
+    return statistics.median(finite) if finite else math.nan
+
+
 def check_training(since_ts: float) -> list[str]:
     out = []
     for metrics in Path("outputs/train").rglob("metrics.csv"):
@@ -158,15 +164,15 @@ def check_evals(since_ts: float) -> list[str]:
             for r in rows:
                 by_ds[r["dataset"]].append(r)
             for ds, rs in by_ds.items():
-                cate = statistics.median(num(r["cate_nmse"]) for r in rs)
-                outcome = statistics.median(num(r["outcome_nmse"]) for r in rs)
+                cate = finite_median(num(r["cate_nmse"]) for r in rs)
+                outcome = finite_median(num(r["outcome_nmse"]) for r in rs)
                 medians[method][ds][int(seed)] = cate
                 if f.stat().st_mtime >= since_ts:
                     fresh.add((method, int(seed)))
                     if cate > BROKEN_NMSE or outcome > BROKEN_NMSE:
                         out.append(f"WARN eval {group.name}/{f.stem} {ds}: median CATE NMSE {cate:.3g}, outcome NMSE {outcome:.3g} (> {BROKEN_NMSE}: broken?)")
             if f.stat().st_mtime >= since_ts:
-                summary = ", ".join(f"{ds} {statistics.median(num(r['cate_nmse']) for r in rs):.2g}" for ds, rs in sorted(by_ds.items()))
+                summary = ", ".join(f"{ds} {finite_median(num(r['cate_nmse']) for r in rs):.2g}" for ds, rs in sorted(by_ds.items()))
                 out.append(f"NOTE eval {group.name}/{f.stem}: median CATE NMSE {summary}")
         for method, by_ds in medians.items():
             for ds, by_seed in by_ds.items():
@@ -174,7 +180,7 @@ def check_evals(since_ts: float) -> list[str]:
                     continue
                 for seed, v in by_seed.items():
                     others = [w for s, w in by_seed.items() if s != seed]
-                    ref = statistics.median(others)
+                    ref = finite_median(others)
                     if (method, seed) in fresh and ref > 0 and v > SEED_OUTLIER * ref:
                         out.append(f"WARN eval {group.name}/{method}-s{seed} {ds}: median CATE NMSE {v:.3g} vs {ref:.3g} for the other seeds")
     return out
