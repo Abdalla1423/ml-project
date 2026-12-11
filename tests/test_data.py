@@ -558,3 +558,17 @@ def test_authors_prior_config_and_dispatch() -> None:
         AuthorsPriorConfig.from_dict({"num_feature": [1, 6]})
     with pytest.raises(ValueError):
         AuthorsPriorConfig(binary_strategy="median")
+
+
+def test_noise_test_prior_changes_only_the_noise() -> None:  # ms2 second prior test (plan.md)
+    config = load_prior_config(REPO_ROOT / "configs/data/prior_threshold_noise.yaml")
+    base = load_prior_config(REPO_ROOT / "configs/data/prior_threshold.yaml")
+    changed = {k for k in config.__dict__ if config.__dict__[k] != base.__dict__[k]}
+    assert changed <= {"scm"}, changed
+    assert config.scm["root_std_dist"]["distribution"] == "uniform"
+    assert config.scm["non_root_std_dist"] == {"distribution": "exponential", "distribution_parameters": {"rate": 20.0}}
+    assert {k: v for k, v in config.scm.items() if "std_dist" not in k} == {k: v for k, v in base.scm.items() if "std_dist" not in k}
+    sampler = PriorSampler(config)
+    for seed in range(3):
+        sample = sampler.sample(seed, **SMALL)
+        assert torch.isfinite(sample.data.X_ob).all()
