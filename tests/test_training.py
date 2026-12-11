@@ -59,6 +59,14 @@ def test_ms2_configs_differ_only_in_target() -> None:  # req ms2 I6
     assert configs[""] == configs["_authors"]
 
 
+def test_threshold_test_configs_differ_only_in_prior_and_target() -> None:  # ms2 prior test (plan.md)
+    for name in ("do_pfn", "dont_pfn"):
+        base, test = (load_yaml(REPO_ROOT / "configs/train" / f"{name}{suffix}.yaml") for suffix in ("", "_threshold"))
+        assert (base.pop("data"), test.pop("data")) == ("configs/data/prior.yaml", "configs/data/prior_threshold.yaml")
+        base["train"].pop("out_dir"), test["train"].pop("out_dir")
+        assert base == test
+
+
 def test_budget_and_paper_dont_pfn_configs_differ_only_in_target() -> None:  # req ms2 I6 (plan.md)
     pairs = [(f"budget/{run}", f"budget/{run}_dont")
              for run in ("ours_small_100k", "authors_small_100k", "ours_large_30k", "authors_large_30k")]

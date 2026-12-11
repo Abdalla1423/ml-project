@@ -33,7 +33,7 @@ from dopfn.data.graph_extension import (
     get_input_variables,
     get_pre_treatment_variables,
 )
-from dopfn.data.intervention import propagate, sample_exogenous
+from dopfn.data.intervention import propagate, sample_exogenous, treatment_logit
 from dopfn.data.prior import PriorSampler, derive_seed, iter_prior_samples
 from dopfn.data.authors_prior import AuthorsPriorConfig, AuthorsPriorSampler
 from dopfn.data.prior_source import load_any_prior_config
@@ -231,6 +231,30 @@ def test_propagate_do_cuts_incoming_edges() -> None:  # req D7
     obs = propagate(scm, ex)
     assert set(obs[TREATMENT].unique().tolist()) <= {0.0, 1.0}
     torch.testing.assert_close(propagate(scm, ex)["y"], obs["y"])  # deterministic given the noise
+
+
+def test_threshold_assignment_is_a_hard_cut_of_the_logit() -> None:  # ms2 prior test (plan.md)
+    scm, _ = _hand_built_scm(with_mediator=False)
+    ex = sample_exogenous(scm, 200, torch.Generator().manual_seed(0))
+    logit = treatment_logit(scm, ex)
+    threshold = float(logit.median())
+    t = propagate(scm, ex, threshold=threshold)[TREATMENT]
+    assert torch.equal(t, (logit > threshold).to(t.dtype))
+    soft = propagate(scm, ex)[TREATMENT]  # default: Bernoulli draw, unchanged
+    assert torch.equal(soft, (ex.u_t < torch.sigmoid(logit)).to(soft.dtype))
+
+
+def test_threshold_prior_has_both_groups_and_no_overlap() -> None:  # ms2 prior test (plan.md)
+    config = load_prior_config(REPO_ROOT / "configs/data/prior_threshold.yaml")
+    assert config.assignment == "threshold"
+    default = load_prior_config(REPO_ROOT / "configs/data/prior.yaml")
+    assert config == PriorConfig(**{**default.__dict__, "assignment": "threshold"})  # the one change
+    sampler = PriorSampler(config)
+    for seed in range(5):
+        sample = sampler.sample(seed, **SMALL)
+        assert set(sample.data.X_ob[:, 0].unique().tolist()) == {0.0, 1.0}
+    with pytest.raises(ValueError):
+        PriorConfig(assignment="soft")
 
 
 # --- graph extension --------------------------------------------------------------------------------

@@ -33,7 +33,7 @@ from dopfnprior.utils.sampling import build_samplers, sample_parameters
 from dopfn.common.config import load_yaml
 from dopfn.data.dataset import CausalDataset
 from dopfn.data.graph_extension import OUTCOME, TREATMENT, add_treatment_node, get_input_variables
-from dopfn.data.intervention import propagate, sample_exogenous
+from dopfn.data.intervention import propagate, sample_exogenous, treatment_logit
 
 
 def derive_seed(*keys: int) -> int:
@@ -70,6 +70,11 @@ class PriorConfig:
         treated_fraction: Accepted range of the observational treated fraction; SCMs outside are
             resampled. Off by default (``(0, 1)``); e.g. ``(0.05, 0.95)`` drops datasets without
             treated or untreated units.
+        assignment: Observational treatment assignment. ``"bernoulli"`` (default): ``t`` is a coin
+            flip with probability ``sigmoid(logit)``. ``"threshold"``: ``t = 1[logit > c]`` with ``c``
+            a random context unit's logit (not the smallest or largest), as the authors' threshold
+            rule ``extreme`` (``Do-PFN/priors/playground_scm/scm.py:112-115``); no overlap given the
+            parents of ``t`` (ms2 test of the prior explanation, plan.md).
         max_attempts: Resampling attempts per dataset.
     """
 
@@ -82,6 +87,7 @@ class PriorConfig:
     confounder_prob: float = 0.0
     max_extra_parents: int = 2
     treated_fraction: tuple[float, float] = (0.0, 1.0)
+    assignment: str = "bernoulli"
     max_attempts: int = 100
 
     def __post_init__(self) -> None:
@@ -93,6 +99,8 @@ class PriorConfig:
         low, high = self.treated_fraction
         if not 0.0 <= low <= high <= 1.0:
             raise ValueError("treated_fraction must be a range within [0, 1].")
+        if self.assignment not in ("bernoulli", "threshold"):
+            raise ValueError("assignment must be 'bernoulli' or 'threshold'.")
         if not 0.0 <= self.confounder_prob <= 1.0 or self.max_extra_parents < 1:
             raise ValueError("Need 0 <= confounder_prob <= 1 and max_extra_parents >= 1.")
 
@@ -127,6 +135,8 @@ class PriorConfig:
                 kwargs[key] = treatment.pop(key)
         if "treated_fraction" in treatment:
             kwargs["treated_fraction"] = treatment.pop("treated_fraction")
+        if "assignment" in treatment:
+            kwargs["assignment"] = treatment.pop("assignment")
         if "max_attempts" in config:
             kwargs["max_attempts"] = config.pop("max_attempts")
         unknown = list(config) + [f"dataset.{k}" for k in dataset] + [f"treatment.{k}" for k in treatment]
@@ -226,7 +236,15 @@ class PriorSampler:
             n_ob, n_in = self._sizes(n_train, n_test, generator)
 
             # Observational context.
-            observational = propagate(scm, sample_exogenous(scm, n_ob, generator))
+            exogenous_ob = sample_exogenous(scm, n_ob, generator)
+            threshold = None
+            if self.config.assignment == "threshold":
+                logits = treatment_logit(scm, exogenous_ob)[:, 0]
+                inner = logits[(logits > logits.min()) & (logits < logits.max())]
+                if not len(inner):
+                    continue  # fewer than three distinct logits: no threshold with both levels
+                threshold = float(inner[torch.randint(len(inner), (1,), generator=generator)])
+            observational = propagate(scm, exogenous_ob, threshold=threshold)
             X_ob, y_ob = build_features(observational, graph, input_vars)
             treated = X_ob[:, 0].mean().item()
             if not low <= treated <= high:
@@ -235,7 +253,7 @@ class PriorSampler:
             # Interventional queries: factual covariates, y under do(t_in) with the same noise.
             exogenous = sample_exogenous(scm, n_in, generator)
             t_in = torch.randint(0, 2, (n_in,), generator=generator).to(X_ob.dtype)
-            X_in, y_in_ob = build_features(propagate(scm, exogenous), graph, input_vars)
+            X_in, y_in_ob = build_features(propagate(scm, exogenous, threshold=threshold), graph, input_vars)
             t_in_ob = X_in[:, 0].clone()  # factual treatment, for Dont-PFN
             X_in[:, 0] = t_in
             _, y0 = build_features(propagate(scm, exogenous, do_t=0.0), graph, input_vars)
