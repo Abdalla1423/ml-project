@@ -69,7 +69,8 @@ def test_threshold_test_configs_differ_only_in_prior_and_target() -> None:  # ms
 
 def test_budget_and_paper_dont_pfn_configs_differ_only_in_target() -> None:  # req ms2 I6 (plan.md)
     pairs = [(f"budget/{run}", f"budget/{run}_dont")
-             for run in ("ours_small_100k", "authors_small_100k", "ours_large_30k", "authors_large_30k")]
+             for run in ("ours_small_100k", "authors_small_100k", "ours_large_30k", "authors_large_30k",
+                         "authors_large_30k_1000bins")]
     for do_name, dont_name in [*pairs, ("paper/do_pfn", "paper/dont_pfn")]:
         do, dont = (load_yaml(REPO_ROOT / f"configs/train/{name}.yaml") for name in (do_name, dont_name))
         assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
@@ -193,3 +194,12 @@ def test_fixed_row_count_puts_the_rest_into_the_query() -> None:  # paper Algori
     assert len(sizes) > 1 and all(10 <= n <= 30 for n in sizes)
     with pytest.raises(ValueError):
         TrainConfig(n_train_min=10, n_train_max=40, n_rows=40)
+
+
+def test_bin_test_configs_differ_only_in_n_bins() -> None:  # ms2 bin test (plan.md)
+    for suffix in ("", "_dont"):
+        base, test = (load_yaml(REPO_ROOT / f"configs/train/budget/authors_large_30k{bins}{suffix}.yaml")
+                      for bins in ("", "_1000bins"))
+        assert (base["model"].pop("n_bins"), test["model"].pop("n_bins")) == (100, 1000)
+        base["train"].pop("out_dir"), test["train"].pop("out_dir")
+        assert base == test

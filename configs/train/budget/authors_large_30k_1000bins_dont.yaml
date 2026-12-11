@@ -1,0 +1,38 @@
+# ms2 bin test (plan.md, 2026-12-11): authors_large_30k_dont.yaml with 1000 output bins instead of 100, as the
+# 1.1M result runs. Question: is the small Do/Dont gap of the 7.35M model due to the 100 bins?
+# ms2 budget run (plan.md): Dont-PFN partner of authors_large_30k.yaml (identical except train.target and out_dir,
+# tests/test_training.py), so the size check compares Do-PFN and Dont-PFN as the result runs do.
+seed: 0
+device: auto
+data: configs/data/prior_authors.yaml   # prior config
+
+model:
+  n_bins: 1000                 # the one change to authors_large_30k_dont.yaml (bin test, plan.md)
+  d_model: 192
+  n_heads: 6
+  n_layers: 12
+  d_ff: 768
+  dropout: 0.0
+
+train:
+  steps: 30000
+  batch_size: 16
+  lr: 3.0e-4
+  weight_decay: 0.0
+  warmup_steps: 1000
+  grad_clip: 1.0
+  n_train_min: 50          # observational rows per dataset, sampled per step
+  n_train_max: 1000
+  n_test: 200              # query rows per dataset
+  target: observational
+  val_every: 500
+  n_val_datasets: 256
+  val_batch_size: 32
+  n_border_datasets: 1000
+  border_tail_quantile: 1.0e-4   # outer bins from the 0.01%/99.99% quantiles (rare extreme datasets)
+  log_every: 50
+  checkpoint_every: 500
+  num_workers: 6
+  max_minutes: null
+  mixed_precision: true
+  out_dir: outputs/train/budget_authors_large_30k_1000bins

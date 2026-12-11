@@ -1,0 +1,11 @@
+# ms2 bin test (plan.md, 2026-12-11): the 7.35M model with 1000 bins, Do-PFN and Dont-PFN seed 0 in outputs/train/budget-authors-large-30k-1000bins/, on both prior test sets and the
+# case studies, as the pilots (configs/eval/pilot_*.yaml).
+datasets: [prior, prior_authors, observed_confounder, observed_mediator, confounder_mediator,
+           unobserved_confounder, backdoor_criterion, frontdoor_criterion, common_effect]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  do-pfn: [0]
+  dont-pfn: [0]
+checkpoint_dir: outputs/train/budget-authors-large-30k-1000bins
+out_dir: outputs/eval/budget-authors-large-30k-1000bins
