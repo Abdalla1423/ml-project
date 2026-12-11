@@ -16,9 +16,9 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 
 | Item | State | Proof / what is missing |
 |---|---|---|
-| G1 Do vs. Dont | prelim. | Authors' prior (seed 4, paired per dataset): Do-PFN better on all six case studies with a link between treatment and covariates (median ratio Do/Dont 0.20-0.61, Do better on 83-94% of datasets, Wilcoxon p < 1e-8); Common Effect equal (ratio 1.00, p = 0.25), as in the paper. Our prior (seed 2): does **not** hold; Dont-PFN better on Observed Confounder, Confounder + Mediator, Back-Door, Front-Door (ratio 1.7-2.3); Do better only on Observed Mediator (0.60). Missing: seeds 0-4 of every model, report text. |
-| G2 CATE vs. S/T | prelim. | Authors' prior (Do-PFN s0, s4): lower median CATE error than the S-learner on 6 of 7 case studies (e.g. Back-Door 0.0002 vs. 0.0015, Unobserved Confounder 0.0097 vs. 0.032), equal on Common Effect; T-learner worse everywhere except Common Effect. Our prior: the S-learner beats our Do-PFN on 5 of 7. Medians only, no test yet. |
-| G3 Confidence | open | Needs R5 (all seeds). |
+| G1 Do vs. Dont | results done | All seeds, `tab_significance.md` in `docs/milestones/ms2/report/{authors,ours}/` (holds rule: p_Holm < 0.01 and >= 4/5 seeds). Authors' prior: Do-PFN better on all six case studies with a link between treatment and covariates (outcome ratio Do/Dont 0.18-0.58, 5/5 seeds, p_Holm < 1e-11) and on the held-out prior; Common Effect no clear difference (ratio 1.0), as in the paper. Our prior: does **not** hold; Dont-PFN better on Observed Confounder, Back-Door, Front-Door (ratio 1.6-2.0), Do better only on Observed Mediator (0.68); Confounder + Mediator, Common Effect, Unobserved Confounder no clear difference. `fig_prior_ratio`. Missing: report text. |
+| G2 CATE vs. S/T | results done | Authors' prior: Do-PFN's CATE error below S-learner (ratio 0.15-0.39) and T-learner on all case studies except Common Effect (no clear difference), incl. Unobserved Confounder (0.34 vs. S, 0.22 vs. T); 5/5 seeds. Our prior: S-learner better on 5 of 7 (not Observed Mediator, Unobserved Confounder). `tab_cate`, `fig_cate`. |
+| G3 Confidence | results done | Median [95% bootstrap CI] ± seed std (`tab_*`), Wilcoxon + Holm and seeds agreeing (`tab_significance`), `fig_seed_spread`. Missing: report text. |
 | I1 Signature | done | `tests/test_experiment.py::test_train_apply_signature`. |
 | I2 Loads data | done | `test_group_means_on_prior_test_data`, `test_every_case_study_has_test_data` (ran on Hydra, `logs/test-5443879.out`). |
 | I3 Train or load | done | `test_trains_when_no_checkpoint_then_reuses_it`, `test_missing_checkpoint_without_training_raises`. |
@@ -27,13 +27,13 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | I6 Same setup | done | `test_ms2_configs_differ_only_in_target` (both priors), `test_dont_pfn_sees_the_same_data_as_do_pfn`; the training logs of the cluster runs print identical configs except `target` and `out_dir`. |
 | I7 Cluster, no notebooks | done | Test suite on Hydra: 86 passed (`logs/test-5443879.out`), 89 passed in the TabPFN container (`logs/test-tabpfn-5443880.out`); ms2 evaluation ran on Hydra; `git ls-files '*.ipynb'` empty. Rerun on the submitted commit (S2). |
 | R1 Metrics | code done | `dopfn.evaluation.metrics.dataset_scores` (all errors / squared range of the true interventional outcomes, ATE with the same normalization); per-dataset CSVs from `scripts/evaluate_ms2.py`. |
-| R2 Baselines | mostly | S-/T-learner (3 seeds), group means, authors' model: all 700 case-study datasets + our prior test set, done. Missing: baselines on the authors' prior test set (job 5446170, waiting for a node); `make_ms2_report.py` now combines folders (`--eval-dir outputs/eval/ms2-authors outputs/eval/ms2`, first folder wins per method). |
-| R3 Do vs. Dont figure | open | `fig_do_vs_dont` in `make_ms2_report.py`; not generated yet (waits for all seeds and the change in R2). |
-| R4 CATE grouped | open | `fig_cate`, Unobserved Confounder marked as the only hidden confounder (D13); not generated yet. |
-| R5 Variance | open | Seeds: our prior Do 5/5, Dont 1/5 evaluated; authors' prior Do 2/5, Dont 1/5 evaluated, rest training (done ~23:30). Wilcoxon + Holm and seed std in `make_ms2_report.py` (D12). |
-| R6 Best/median/worst | open | `plot_cases` exists; the explanation of the worst cases is still to write. |
+| R2 Baselines | done | S-/T-learner (3 seeds), group means, authors' model on all case studies and both prior test sets; on the authors' prior test set 1 of 256 datasets has a one-group context (no estimate for the baselines, n = 255 in those comparisons). |
+| R3 Do vs. Dont figure | done | `fig_do_vs_dont` for both priors in `docs/milestones/ms2/report/{authors,ours}/`. |
+| R4 CATE grouped | done | `fig_cate`, Unobserved Confounder marked as the only hidden confounder (D13). |
+| R5 Variance | done | All 5 seeds of Do and Dont on both priors evaluated; seed std, per-seed check and Holm in `tab_*`, `fig_seed_spread`. |
+| R6 Best/median/worst | figure done | `fig_cases` (picked by seed-mean CATE). Worst case on our prior: Observed Mediator #34, 98% treated; the explanation is still to write. |
 | Methodology | open (report) | Material: `plan.md` (pilot, re-check of the setup, bin-border bug, budget runs), `docs/paper-notes.md` (authors' recipe from their checkpoint). |
-| Discussion | open (report) | Cost: inference times are measured on different hardware (our models on CPU nodes, TabPFN on an A100); either time our models on the A100 too or state it. |
+| Discussion | open (report) | Cost done on one A100 (`tab_cost.md`): Do-/Dont-PFN 0.008 s per dataset, authors' model 0.32 s, S-/T-learner 0.87/1.2 s; training about 70 min per run. |
 | L1 Report = code | code done | `setup.json` from configs and logs (`make_ms2_report.py`). The report check itself is open. |
 | L2 Style | code done | Tables rounded to 2 significant digits (`sig`). |
 | L3 Metrics | code done | Only normalized MSE; median [95% CI] ± seed std. |
@@ -43,20 +43,20 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
 | S4, S5 | open | Tag `ms2`, ISIS. |
 
-## Run tracker (updated 2026-12-10, 19:15; cluster state from `squeue` and `outputs/health/notes.log`)
+## Run tracker (updated 2026-12-11, 03:00; cluster state from `sacct`/`squeue`)
 
 | Runs | State | Expected |
 |---|---|---|
 | Our prior, 1.1M, 30k: Do-PFN s0-s4 | trained and evaluated | done |
-| Our prior, 1.1M, 30k: Dont-PFN s0-s4 | s2 evaluated, s4 training, s0/s1/s3 queued (2h) | about 23:30, then eval |
-| Authors' prior, 1.1M, 30k: Do-PFN s0-s4 | s0, s4 evaluated; s1, s3 training; s2 queued | about 23:30, then eval |
-| Authors' prior, 1.1M, 30k: Dont-PFN s0-s4 | s3, s4 trained (s4 evaluated); s0-s2 queued (5h) | about 23:30, then eval |
+| Our prior, 1.1M, 30k: Dont-PFN s0-s4 | trained and evaluated | done |
+| Authors' prior, 1.1M, 30k: Do-PFN s0-s4 | trained and evaluated | done |
+| Authors' prior, 1.1M, 30k: Dont-PFN s0-s4 | trained and evaluated | done |
 | Baselines on the case studies and our prior test set | evaluated | done |
-| Baselines on the authors' prior test set | moved from 7d (no free node since 16:00) to 2h, job 5448667 | tonight |
-| Budget 100k, Do + Dont, both priors (seed 0) | Do running on both; Dont queued | 02:00-03:00 |
-| Size 7.35M at 30k, Do + Dont, both priors (seed 0) | authors' Do running; the rest queued | 00:30-03:00 |
+| Baselines on the authors' prior test set | evaluated (job 5449076) | done |
+| Budget 100k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
+| Size 7.35M at 30k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
-| Paper recipe: Do + Dont (seed 0) | queued: Do on 2d after the 100k Dont run, Dont on 5h in 4 chained pieces; eval chained (`configs/eval/paper.yaml`) | 12-11 afternoon/evening |
+| Paper recipe: Do + Dont (seed 0) | both training since about 01:45 (Do on 2d, Dont on 5h in 4 chained pieces); eval chained (`configs/eval/paper.yaml`) | 12-11 evening |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 `outputs/health/notes.log` on Hydra.
@@ -65,6 +65,14 @@ Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
+
+- 2026-12-11 (B): All result runs, budget and size pairs evaluated; report material for both
+  priors in `docs/milestones/ms2/report/{authors,ours}/` (`cluster/ms2_report.sh`; cost from the
+  same-GPU timing run, `--cost-eval-dir`). Authors' prior: G1 and G2 hold as in the paper (Common
+  Effect no clear difference). Our prior: G1 does not hold, and neither 100k steps nor 7.35M
+  parameters change that (`tab_budget.md`). On the authors' prior the 7.35M model at 30k steps shows
+  a smaller Do/Dont gap than the 1.1M model (one seed; for the review). Fixed: the monitoring
+  script's medians ignore NaN; box-plot y-label once per figure. Next: joint review.
 
 - 2026-12-10 (B): Repairs: the GPU timing job failed on the authors' model (their Triton layer norm
   needs a C compiler, the TabPFN container has none); `AuthorsDoPFN` now uses their own PyTorch
