@@ -57,6 +57,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Size 7.35M at 30k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
 | Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | queued: 5 jobs of 2 runs (Do + Dont of one seed), eval chained (job 5452015) | 12-11 evening, depends on free GPUs |
+| Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | queued: one job of 2 runs on 5h (5452045), eval chained (5452046) | 12-11 evening, depends on free GPUs |
 | Paper recipe: Do + Dont (seed 0) | both training since about 01:45 (Do on 2d, Dont on 5h in 4 chained pieces); eval chained (`configs/eval/paper.yaml`) | 12-11 evening |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
@@ -66,6 +67,13 @@ Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
+
+- 2026-12-11 (B): The 7.35M model at 30k has a better validation NLL than the 1.1M model but 5x
+  worse point predictions (val outcome MSE 3.8 vs. 0.73, CATE 5.9 vs. 1.1, `metrics.csv`), so
+  "undertrained" does not fit. It has 100 bins (1.1M: 1000); bins hold equal shares of the training
+  outcomes, so the two outer bins hold 1% each and are 26 and 46 wide, and mass there pulls the mean
+  prediction away. Bin test agreed and queued: the same runs with 1000 bins (only change). The paper
+  recipe also has 100 bins: read its results with this in mind.
 
 - 2026-12-11 (B): Joint review: main message agreed ("the paper's results reproduce with the
   authors' prior, not with ours; the prior is what matters"). Test of the explanation agreed: our

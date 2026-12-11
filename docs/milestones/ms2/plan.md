@@ -46,6 +46,12 @@ the assignment explains most of the gap between the priors; if not, the remainin
 spreads the treated share across datasets (10-90% quantiles 0.11-0.89 vs. 0.45-0.56), as in the
 authors' prior.
 
+**Bin test** (agreed 2026-12-11). The 7.35M model at 30k steps (100 bins) shows a smaller Do/Dont
+gap than the 1.1M model (1000 bins); its validation NLL is better but its point predictions are 5x
+worse (status.md log). Test: the same Do and Dont runs with 1000 bins, nothing else changed
+(`configs/train/budget/authors_large_30k_1000bins*.yaml`). Gap back: the bins were the cause.
+Gap still small: the model is likely undertrained; then 100k steps.
+
 ### Analysis plan (agreed 2026-12-10)
 
 Main result: the authors' prior. Second result: our (ms1) prior, used to argue that the prior is
