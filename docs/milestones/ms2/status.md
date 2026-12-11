@@ -43,7 +43,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
 | S4, S5 | open | Tag `ms2`, ISIS. |
 
-## Run tracker (updated 2026-12-11, 11:30; cluster state from `sacct`/`squeue`)
+## Run tracker (updated 2026-12-11, 18:00; cluster state from `sacct`/`squeue`)
 
 | Runs | State | Expected |
 |---|---|---|
@@ -56,10 +56,10 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Budget 100k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Size 7.35M at 30k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
-| Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | seeds 0, 1 running since 11:05 (2 GPUs per job; seed 1 on a 3090 node, too slow for one 2h job); seeds 2-4 queued; a continuation per pack (5452349-53, ends at once if the run is done); eval chained (5452354) | 12-11 evening |
-| Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | Do running since 11:15 (5452141), Dont queued (5452142), both 5h single-GPU jobs (a 2-GPU job found no node with two free 80 GB GPUs); eval chained (5452143) | 12-11 evening |
-| Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | queued on 2d (5452069, starts when the paper Do run frees the slot, about 15:00), eval chained (5452070) | 12-11 about 23:00 |
-| Paper recipe: Do + Dont (seed 0) | both training since about 01:45 (Do on 2d, Dont on 5h in 4 chained pieces); eval chained (`configs/eval/paper.yaml`) | 12-11 evening |
+| Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | trained and evaluated (job 5452354; seed 2 split into two 1-GPU jobs, the cluster was full); report material in `report/threshold/` | done |
+| Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | trained; eval 5452143 hit the 2h limit on 4 CPU cores after 15 of 18 test sets, rerun with 16 cores (5456301, resumes) | 12-11 evening |
+| Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | training since 15:25 (5452069, 2d); eval chained with 16 CPU cores (5456302) | 12-12 early morning |
+| Paper recipe: Do + Dont (seed 0) | trained (262144 steps each) and evaluated (job 5448454, `outputs/eval/paper`) | done |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 `outputs/health/notes.log` on Hydra.
@@ -69,6 +69,16 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
+- 2026-12-11 (B): Prior test done (our prior with hard assignment, 5 seeds, `report/threshold/`):
+  Dont-PFN is no longer better on any case study (ours: on Observed Confounder, Back-Door,
+  Front-Door). Do-PFN is better on Observed Mediator, Common Effect and Unobserved Confounder
+  (outcome, holds rule) and not clearly different on the other four (outcome ratios 0.84-0.98).
+  So the soft assignment explains why Dont won on our prior, but not the whole gap to the authors'
+  prior (there Do wins on six). Paper recipe done (7.35M, 262k steps, authors' prior, seed 0,
+  `outputs/eval/paper`): Do beats Dont on every test set (Wilcoxon p <= 1e-5; median outcome ratio
+  0.30-0.76 on the case studies vs. 0.43-0.87 at 30k), Do-PFN's error is about half that of the 30k
+  run on most case studies; still 2-7x the authors' model except Observed Mediator (better) and
+  Unobserved Confounder and the prior test sets (equal).
 - 2026-12-11 (B): The 7.35M model at 30k has a better validation NLL than the 1.1M model but 5x
   worse point predictions (val outcome MSE 3.8 vs. 0.73, CATE 5.9 vs. 1.1, `metrics.csv`), so
   "undertrained" does not fit. It has 100 bins (1.1M: 1000); bins hold equal shares of the training

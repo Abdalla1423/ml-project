@@ -1,6 +1,6 @@
 # Milestone 2 plan
 
-## Current state (read first; updated 2026-12-11)
+## Current state (read first; updated 2026-12-11, 18:00)
 
 Frame (sheet): reproduce two results of the paper **at small scale, building on the ms1
 prototype**; what counts is whether the qualitative findings hold and how sure we are. Differences
@@ -29,6 +29,9 @@ authors' model is budget and recipe? Not copied (pipeline not released): their t
 group, ours one per cell), feature rotation, quantization; the prior is our reconstruction
 (`docs/paper-notes.md`). Order: 20-minute timing test (`paper-timing/do-pfn-s0`), then both runs
 if one run takes at most about 2 days; finished by 12-16 at the latest.
+Result (2026-12-11, `outputs/eval/paper`): Do beats Dont on every test set (median outcome ratio
+0.30-0.76 on the case studies); Do-PFN's error about half of the 30k run, still above the authors'
+model on most case studies.
 
 **Test: hard treatment assignment** (agreed 2026-12-11 after the joint review). Results: G1 and
 G2 hold on the authors' prior, G1 does not hold on ours, and neither 100k steps nor 7.35M
@@ -45,6 +48,9 @@ the assignment explains most of the gap between the priors; if not, the remainin
 (mechanisms, noise, graph; `docs/paper-notes.md`) do. Side effect to state: the threshold also
 spreads the treated share across datasets (10-90% quantiles 0.11-0.89 vs. 0.45-0.56), as in the
 authors' prior.
+Result (2026-12-11, `docs/milestones/ms2/report/threshold/`): Dont-PFN no longer wins anywhere;
+Do-PFN wins on Observed Mediator, Common Effect and Unobserved Confounder, no clear difference on the
+other four. The assignment explains part of the gap between the priors, not all of it.
 
 **Bin test** (agreed 2026-12-11). The 7.35M model at 30k steps (100 bins) shows a smaller Do/Dont
 gap than the 1.1M model (1000 bins); its validation NLL is better but its point predictions are 5x
