@@ -495,6 +495,8 @@ def main() -> None:
                         help="Legend labels of --eval-dir and --compare-eval-dir in fig_prior_ratio.")
     parser.add_argument("--budget", action="append", default=[], metavar="LABEL=DIR",
                         help="Budget or size run (seed 0) for tab_budget, e.g. '1.1M 100k=outputs/eval/budget-ours-small-100k'.")
+    parser.add_argument("--cost-eval-dir", type=Path, default=None,
+                        help="Timing run of all methods on one GPU (configs/eval/timing_gpu.yaml) for tab_cost.")
     parser.add_argument("--train-dir", type=Path, default=Path("outputs/train"))
     parser.add_argument("--out", type=Path, default=ROOT / "docs/milestones/ms2/report")
     parser.add_argument("--no-cases", action="store_true", help="Skip the best/median/worst figure (needs the data).")
@@ -535,7 +537,8 @@ def main() -> None:
         ("cate_nmse", "do-pfn", "dont-pfn"), ("cate_nmse", "do-pfn", "s-learner"),
         ("cate_nmse", "do-pfn", "t-learner"),
     ], datasets, args.out, "tab_significance")
-    cost_table(scores, trained, sources, args.out)
+    cost_scores, cost_sources = load_scores([args.cost_eval_dir]) if args.cost_eval_dir else (scores, sources)
+    cost_table(cost_scores, trained, cost_sources, args.out)
     sheet = setup_sheet(trained, config, scores, args.out)
 
     key = []
