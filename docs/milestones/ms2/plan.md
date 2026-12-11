@@ -58,6 +58,8 @@ worse (status.md log). Test: the same Do and Dont runs with 1000 bins, nothing e
 (`configs/train/budget/authors_large_30k_1000bins*.yaml`). Gap back: the bins were the cause.
 Gap still small: the model is likely undertrained. The 100k-step version with 1000 bins runs in
 parallel (`authors_large_100k_1000bins*.yaml`, only `steps` changed), so both answers come the same day.
+Result 30k (2026-12-11): the bins were the cause; with 1000 bins Do-PFN's error drops 5-15x and the
+Do/Dont gap is back (status.md log).
 
 ### Analysis plan (agreed 2026-12-10)
 

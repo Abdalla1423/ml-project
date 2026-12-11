@@ -57,8 +57,8 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Size 7.35M at 30k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
 | Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | trained and evaluated (job 5452354; seed 2 split into two 1-GPU jobs, the cluster was full); report material in `report/threshold/` | done |
-| Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | trained; eval 5452143 hit the 2h limit on 4 CPU cores after 15 of 18 test sets, rerun with 16 cores (5456301, resumes) | 12-11 evening |
-| Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | training since 15:25 (5452069, 2d); eval chained with 16 CPU cores (5456302) | 12-12 early morning |
+| Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | trained and evaluated (5452143 hit the 2h limit on 4 CPU cores, finished by 5456301 with 16) | done |
+| Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | training since 15:25 (5452069, 2d; Dont had a loss spike at step 62k, recovered by 64k); eval chained with 16 CPU cores (5456302) | 12-12 early morning |
 | Paper recipe: Do + Dont (seed 0) | trained (262144 steps each) and evaluated (job 5448454, `outputs/eval/paper`) | done |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
@@ -69,6 +69,13 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
+- 2026-12-11 (B): Bin test (7.35M, 30k, authors' prior, seed 0): the bins were the cause. With 1000
+  bins instead of 100, Do-PFN's median outcome NMSE drops 5-15x on the case studies (e.g.
+  Observed Confounder 0.015 -> 0.00094) and Do beats Dont clearly again (Wilcoxon p <= 1e-9 on five
+  case studies, Common Effect ratio 1.0), as with the 1.1M model. Its CATE error is close to the
+  authors' model (Back-Door 6.4e-5 vs. 6.9e-5, Front-Door 7.6e-5 vs. 7.1e-5; Observed Confounder
+  2x, Unobserved Confounder 1.4x). The paper-recipe run also has 100 bins, so its gap to the
+  authors' model is likely the same bin effect.
 - 2026-12-11 (B): Prior test done (our prior with hard assignment, 5 seeds, `report/threshold/`):
   Dont-PFN is no longer better on any case study (ours: on Observed Confounder, Back-Door,
   Front-Door). Do-PFN is better on Observed Mediator, Common Effect and Unobserved Confounder
