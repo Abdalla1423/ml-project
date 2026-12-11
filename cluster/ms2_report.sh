@@ -1,0 +1,23 @@
+#!/bin/bash
+# ms2 report material for both priors (figures, tables, setup sheet) -> docs/milestones/ms2/report/.
+# Run on Hydra from the repo root (CPU node, ~5 min):
+#   export PYTHONPATH=$PWD/src:$PWD/Do-PFN-prior APPTAINER_BINDPATH=/home/space
+#   srun -p cpu-2h -c 8 --mem=32G -t 60 apptainer exec ~/containers/dopfn.sif bash cluster/ms2_report.sh
+set -e
+export DOPFN_CASE_STUDY_ROOT=/home/space/datasets/dopfn_case_studies
+R=docs/milestones/ms2/report
+python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2 --train-dir outputs/train \
+  --compare-eval-dir outputs/eval/ms2-authors --labels "our prior" "authors' prior" \
+  --cost-eval-dir outputs/eval/timing-gpu \
+  --budget "1.1M 30k (5 seeds)=outputs/eval/ms2" \
+  --budget "1.1M 100k=outputs/eval/budget-ours-small-100k" \
+  --budget "7.35M 30k=outputs/eval/budget-ours-large-30k" \
+  --out $R/ours
+python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-authors outputs/eval/ms2 --train-dir outputs/train/authors \
+  --compare-eval-dir outputs/eval/ms2 --labels "authors' prior" "our prior" \
+  --cost-eval-dir outputs/eval/timing-gpu \
+  --budget "1.1M 30k (5 seeds)=outputs/eval/ms2-authors" \
+  --budget "1.1M 100k=outputs/eval/budget-authors-small-100k" \
+  --budget "7.35M 30k=outputs/eval/budget-authors-large-30k" \
+  --out $R/authors
+echo REPORT DONE

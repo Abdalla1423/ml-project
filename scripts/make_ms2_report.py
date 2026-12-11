@@ -341,8 +341,7 @@ def boxplots(per_dataset: pd.DataFrame, metric: str, methods: tuple[str, ...], d
         ax.spines[["top", "right"]].set_visible(False)
     for ax in axes.flat[len(datasets):]:
         ax.axis("off")
-    for ax in axes[:, 0]:
-        ax.set_ylabel(f"normalized MSE ({METRIC_NAMES[metric]})")
+    fig.supylabel(f"normalized MSE ({METRIC_NAMES[metric]})", fontsize=10)  # once, not per row
     handles = [plt.Rectangle((0, 0), 1, 1, color=COLORS[m], alpha=0.8) for m in methods]
     fig.legend(handles, [LABELS[m] for m in methods], loc="outside lower center", ncols=len(methods),
                frameon=False, fontsize=8)
