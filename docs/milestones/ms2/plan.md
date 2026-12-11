@@ -51,6 +51,11 @@ authors' prior.
 Result (2026-12-11, `docs/milestones/ms2/report/threshold/`): Dont-PFN no longer wins anywhere;
 Do-PFN wins on Observed Mediator, Common Effect and Unobserved Confounder, no clear difference on the
 other four. The assignment explains part of the gap between the priors, not all of it.
+**Second prior test: the authors' noise** (queued 2026-12-11). The threshold prior plus the authors'
+noise levels (`configs/data/prior_threshold_noise.yaml`: root std U[1, 3], non-root std
+Exponential(rate 20), mean 0.05 as their 0.3 * Beta(1, 5); ours is about 4x larger), all else as the
+first test (`configs/train/{do,dont}_pfn_threshold_noise.yaml`, eval `ms2_threshold_noise.yaml`).
+Reading: Do now winning on more case studies means the noise explains much of the rest.
 
 **Bin test** (agreed 2026-12-11). The 7.35M model at 30k steps (100 bins) shows a smaller Do/Dont
 gap than the 1.1M model (1000 bins); its validation NLL is better but its point predictions are 5x

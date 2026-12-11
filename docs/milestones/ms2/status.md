@@ -60,6 +60,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | trained and evaluated (5452143 hit the 2h limit on 4 CPU cores, finished by 5456301 with 16) | done |
 | Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | training since 15:25 (5452069, 2d; Dont had a loss spike at step 62k, recovered by 64k); eval chained with 16 CPU cores (5456302) | 12-12 early morning |
 | Paper recipe: Do + Dont (seed 0) | trained (262144 steps each) and evaluated (job 5448454, `outputs/eval/paper`) | done |
+| Second prior test (hard assignment + the authors' noise levels, 1.1M, 30k): Do + Dont s0-s4 | queued 12-11 21:30: seeds 0-3 as 2-GPU packs on 2h with a continuation each (5456945-52), seed 4 on 7d (5456953); eval chained (5456954, `configs/eval/ms2_threshold_noise.yaml`) | 12-12 |
 | Paper recipe with 1000 bins (only `n_bins` changed, `configs/train/paper/*_1000bins.yaml`): Do + Dont s0 | queued 12-11 20:40, each as 5 chained 5h jobs (Do 5456911-17, Dont 5456913-20); eval chained (5456921, `configs/eval/paper_1000bins.yaml`) | 12-12 late evening |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
@@ -70,6 +71,14 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
+- 2026-12-11 (B): Second prior test queued (`configs/data/prior_threshold_noise.yaml`): the hard
+  assignment explains why Dont won on our prior but not the whole gap (Do wins on 3 case studies,
+  on the authors' prior on 6). Next candidate from paper-notes.md ("Differences"): noise, ours about
+  4x the authors' std (paper Figure 4: 2x the variance hurts). Only change: root std U[1, 3],
+  non-root std Exponential(rate 20) (mean 0.05, as 0.3 * Beta(1, 5)). Also checked: the authors'
+  checkpoint has 100 bins with outer bins 46 and 246 wide (ours 19 and 23), so wide outer bins are
+  not the difference by themselves; their model puts little mass there. Paper-recipe validation
+  NLL improved until the last step (Do -0.140, Dont -0.430), so it was not trained too long.
 - 2026-12-11 (B): Bin test (7.35M, 30k, authors' prior, seed 0): the bins were the cause. With 1000
   bins instead of 100, Do-PFN's median outcome NMSE drops 5-15x on the case studies (e.g.
   Observed Confounder 0.015 -> 0.00094) and Do beats Dont clearly again (Wilcoxon p <= 1e-9 on five
