@@ -56,7 +56,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Budget 100k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Size 7.35M at 30k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
-| Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | seeds 0, 1 running since 11:05 (2 GPUs per job); seeds 2-4 queued; eval chained (job 5452015) | 12-11 evening |
+| Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | seeds 0, 1 running since 11:05 (2 GPUs per job; seed 1 on a 3090 node, too slow for one 2h job); seeds 2-4 queued; a continuation per pack (5452349-53, ends at once if the run is done); eval chained (5452354) | 12-11 evening |
 | Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | Do running since 11:15 (5452141), Dont queued (5452142), both 5h single-GPU jobs (a 2-GPU job found no node with two free 80 GB GPUs); eval chained (5452143) | 12-11 evening |
 | Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | queued on 2d (5452069, starts when the paper Do run frees the slot, about 15:00), eval chained (5452070) | 12-11 about 23:00 |
 | Paper recipe: Do + Dont (seed 0) | both training since about 01:45 (Do on 2d, Dont on 5h in 4 chained pieces); eval chained (`configs/eval/paper.yaml`) | 12-11 evening |
