@@ -1,6 +1,6 @@
 # Milestone 2 plan
 
-## Current state (read first; updated 2026-12-10 evening)
+## Current state (read first; updated 2026-12-11)
 
 Frame (sheet): reproduce two results of the paper **at small scale, building on the ms1
 prototype**; what counts is whether the qualitative findings hold and how sure we are. Differences
@@ -29,6 +29,22 @@ authors' model is budget and recipe? Not copied (pipeline not released): their t
 group, ours one per cell), feature rotation, quantization; the prior is our reconstruction
 (`docs/paper-notes.md`). Order: 20-minute timing test (`paper-timing/do-pfn-s0`), then both runs
 if one run takes at most about 2 days; finished by 12-16 at the latest.
+
+**Test: hard treatment assignment** (agreed 2026-12-11 after the joint review). Results: G1 and
+G2 hold on the authors' prior, G1 does not hold on ours, and neither 100k steps nor 7.35M
+parameters change that. Hypothesis ("What we know" 3 below): our prior assigns the treatment softly
+(Bernoulli with probability sigmoid(logit), overlap everywhere), so observational and
+interventional data hardly differ; the authors' prior cuts a continuous cause at a threshold (no
+overlap given the parents of t), as the case studies do. Test: our prior with only this one change
+(`configs/data/prior_threshold.yaml`, `assignment: threshold`: t = 1[logit > c], c a random context
+unit's logit, as the authors' rule `extreme`), Do-PFN and Dont-PFN, 30k steps, seeds 0-4, configs
+identical to the result runs except `data` (`configs/train/{do,dont}_pfn_threshold.yaml`,
+`tests/test_training.py`), evaluated on the seven case studies (`configs/eval/ms2_threshold.yaml`),
+same analysis (holds rule). Reading: if Do-PFN now beats Dont-PFN on the confounder case studies,
+the assignment explains most of the gap between the priors; if not, the remaining differences
+(mechanisms, noise, graph; `docs/paper-notes.md`) do. Side effect to state: the threshold also
+spreads the treated share across datasets (10-90% quantiles 0.11-0.89 vs. 0.45-0.56), as in the
+authors' prior.
 
 ### Analysis plan (agreed 2026-12-10)
 

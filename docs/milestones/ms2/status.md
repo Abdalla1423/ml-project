@@ -43,7 +43,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
 | S4, S5 | open | Tag `ms2`, ISIS. |
 
-## Run tracker (updated 2026-12-11, 03:00; cluster state from `sacct`/`squeue`)
+## Run tracker (updated 2026-12-11, 11:30; cluster state from `sacct`/`squeue`)
 
 | Runs | State | Expected |
 |---|---|---|
@@ -56,6 +56,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Budget 100k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Size 7.35M at 30k, Do + Dont, both priors (seed 0) | trained and evaluated (`tab_budget.md`) | done |
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
+| Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | queued: 5 jobs of 2 runs (Do + Dont of one seed), eval chained (job 5452015) | 12-11 evening, depends on free GPUs |
 | Paper recipe: Do + Dont (seed 0) | both training since about 01:45 (Do on 2d, Dont on 5h in 4 chained pieces); eval chained (`configs/eval/paper.yaml`) | 12-11 evening |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
@@ -65,6 +66,11 @@ Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
+
+- 2026-12-11 (B): Joint review: main message agreed ("the paper's results reproduce with the
+  authors' prior, not with ours; the prior is what matters"). Test of the explanation agreed: our
+  prior with hard treatment assignment, one change (plan.md, "Test: hard treatment assignment");
+  code, configs and tests done (default prior data unchanged, checked byte for byte), 10 runs queued.
 
 - 2026-12-11 (B): All result runs, budget and size pairs evaluated; report material for both
   priors in `docs/milestones/ms2/report/{authors,ours}/` (`cluster/ms2_report.sh`; cost from the
