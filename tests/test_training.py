@@ -71,7 +71,7 @@ def test_budget_and_paper_dont_pfn_configs_differ_only_in_target() -> None:  # r
     pairs = [(f"budget/{run}", f"budget/{run}_dont")
              for run in ("ours_small_100k", "authors_small_100k", "ours_large_30k", "authors_large_30k",
                          "authors_large_30k_1000bins", "authors_large_100k_1000bins")]
-    for do_name, dont_name in [*pairs, ("paper/do_pfn", "paper/dont_pfn")]:
+    for do_name, dont_name in [*pairs, ("paper/do_pfn", "paper/dont_pfn"), ("paper/do_pfn_1000bins", "paper/dont_pfn_1000bins")]:
         do, dont = (load_yaml(REPO_ROOT / f"configs/train/{name}.yaml") for name in (do_name, dont_name))
         assert (do["train"].pop("target"), dont["train"].pop("target")) == ("interventional", "observational")
         do["train"].pop("out_dir"), dont["train"].pop("out_dir")
@@ -207,3 +207,8 @@ def test_bin_test_configs_differ_only_in_n_bins() -> None:  # ms2 bin test (plan
         assert (longer["model"].pop("n_bins"), longer["train"].pop("steps"), test["train"].pop("steps")) == (1000, 100000, 30000)
         longer["train"].pop("out_dir")
         assert longer == test
+    for run in ("do_pfn", "dont_pfn"):  # paper recipe with 1000 bins (plan.md, 2026-12-11)
+        base, test = (load_yaml(REPO_ROOT / f"configs/train/paper/{run}{bins}.yaml") for bins in ("", "_1000bins"))
+        assert (base["model"].pop("n_bins"), test["model"].pop("n_bins")) == (100, 1000)
+        base["train"].pop("out_dir"), test["train"].pop("out_dir")
+        assert base == test
