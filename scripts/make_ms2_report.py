@@ -72,6 +72,8 @@ def sig(value: float, digits: int = 2) -> str:
     """Round to ``digits`` significant digits (ms1 feedback: round numbers)."""
     if value is None or not np.isfinite(value):
         return "n/a"
+    if abs(value) >= 10 ** (digits - 1):  # 100 -> "100", not "1e+02"
+        return f"{float(f'{value:.{digits}g}'):.0f}"
     return f"{value:.{digits}g}" if abs(value) >= 1e-3 or value == 0 else f"{value:.1e}"
 
 
