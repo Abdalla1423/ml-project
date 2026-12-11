@@ -20,4 +20,9 @@ python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-authors outputs/ev
   --budget "1.1M 100k=outputs/eval/budget-authors-small-100k" \
   --budget "7.35M 30k=outputs/eval/budget-authors-large-30k" \
   --out $R/authors
+# Prior test: our prior with hard (threshold) treatment assignment; baselines from outputs/eval/ms2.
+python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-threshold outputs/eval/ms2 \
+  --train-dir outputs/train/threshold \
+  --compare-eval-dir outputs/eval/ms2 --labels "hard assignment" "our prior" \
+  --out $R/threshold
 echo REPORT DONE
