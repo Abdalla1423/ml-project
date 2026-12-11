@@ -72,15 +72,19 @@ def check_jobs(acct, queue, state) -> list[str]:
         log = log_of(job_id, name)
         if not log.exists():
             continue
-        text = log.read_text(errors="ignore")
-        if "Traceback" in text:
-            out.append(f"ERROR job {job_id} {name}: traceback in {log}")
-        if any(f"nll {v}" in text for v in ("nan", "inf", "-inf")):
-            out.append(f"ERROR job {job_id} {name}: NaN/inf loss in {log}")
-        kind = "train" if "train" in name else "evaluate"
-        silent = (now - log.stat().st_mtime) / 60
+        # A pack job (train-pack) writes one log per run: logs/train-<run>-<jobid>.out.
+        logs = [log, *sorted(Path("logs").glob(f"train-*-{job_id}.out"))]
+        for path in logs:
+            text = path.read_text(errors="ignore")
+            if "Traceback" in text:
+                out.append(f"ERROR job {job_id} {name}: traceback in {path}")
+            if any(f"nll {v}" in text for v in ("nan", "inf", "-inf")):
+                out.append(f"ERROR job {job_id} {name}: NaN/inf loss in {path}")
+        kind = "train" if "train" in name or "pack" in name else "evaluate"
+        newest = max(path.stat().st_mtime for path in logs)
+        silent = (now - newest) / 60
         if silent > SILENT_MINUTES[kind]:
-            last = time.strftime("%H:%M", time.localtime(log.stat().st_mtime))
+            last = time.strftime("%H:%M", time.localtime(newest))
             out.append(f"ERROR job {job_id} {name}: no output since {last} (stuck?)")
     # Idle slots: a partition with waiting jobs but fewer running jobs than its limit.
     running = defaultdict(int)
