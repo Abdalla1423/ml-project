@@ -60,6 +60,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | trained and evaluated (5452143 hit the 2h limit on 4 CPU cores, finished by 5456301 with 16) | done |
 | Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | training since 15:25 (5452069, 2d; Dont had a loss spike at step 62k, recovered by 64k); eval chained with 16 CPU cores (5456302) | 12-12 early morning |
 | Paper recipe: Do + Dont (seed 0) | trained (262144 steps each) and evaluated (job 5448454, `outputs/eval/paper`) | done |
+| Paper recipe with 1000 bins (only `n_bins` changed, `configs/train/paper/*_1000bins.yaml`): Do + Dont s0 | queued 12-11 20:40, each as 5 chained 5h jobs (Do 5456911-17, Dont 5456913-20); eval chained (5456921, `configs/eval/paper_1000bins.yaml`) | 12-12 late evening |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 `outputs/health/notes.log` on Hydra.

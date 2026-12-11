@@ -60,6 +60,9 @@ Gap still small: the model is likely undertrained. The 100k-step version with 10
 parallel (`authors_large_100k_1000bins*.yaml`, only `steps` changed), so both answers come the same day.
 Result 30k (2026-12-11): the bins were the cause; with 1000 bins Do-PFN's error drops 5-15x and the
 Do/Dont gap is back (status.md log).
+Follow-up (queued 2026-12-11): the paper recipe again with 1000 bins, nothing else changed
+(`configs/train/paper/{do,dont}_pfn_1000bins.yaml`, eval `configs/eval/paper_1000bins.yaml`), since
+the paper-recipe run had the same 100 bins.
 
 ### Analysis plan (agreed 2026-12-10)
 
