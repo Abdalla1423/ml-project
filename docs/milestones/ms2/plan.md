@@ -50,7 +50,8 @@ authors' prior.
 gap than the 1.1M model (1000 bins); its validation NLL is better but its point predictions are 5x
 worse (status.md log). Test: the same Do and Dont runs with 1000 bins, nothing else changed
 (`configs/train/budget/authors_large_30k_1000bins*.yaml`). Gap back: the bins were the cause.
-Gap still small: the model is likely undertrained; then 100k steps.
+Gap still small: the model is likely undertrained. The 100k-step version with 1000 bins runs in
+parallel (`authors_large_100k_1000bins*.yaml`, only `steps` changed), so both answers come the same day.
 
 ### Analysis plan (agreed 2026-12-10)
 
