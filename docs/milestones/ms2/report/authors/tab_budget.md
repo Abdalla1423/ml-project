@@ -53,4 +53,12 @@
 | 7.35M paper recipe (262k) | Front-Door | 0.0051 | 2.6e-04 | 0.38 [0.21, 0.5] | 86% | 4.9e-11 |
 | 7.35M paper recipe (262k) | Common Effect | 0.0025 | 5.0e-04 | 0.5 [0.36, 0.68] | 83% | 1.6e-11 |
 | 7.35M paper recipe (262k) | Unobserved Confounder | 0.029 | 0.0071 | 0.35 [0.28, 0.39] | 94% | 2.0e-17 |
-| 7.35M paper recipe, 1000 bins | (no results in outputs/eval/paper-1000bins) | | | | | |
+| 7.35M paper recipe, 1000 bins | Prior (held out) | 0.019 | 0.001 | 1 [0.99, 1] | 57% | 3.1e-04 |
+| 7.35M paper recipe, 1000 bins | Authors' prior (held out) | 0.0017 | 1.4e-04 | 0.85 [0.65, 0.89] | 78% | 3.3e-23 |
+| 7.35M paper recipe, 1000 bins | Observed Confounder | 6.8e-04 | 9.1e-05 | 0.46 [0.27, 0.72] | 83% | 2.7e-08 |
+| 7.35M paper recipe, 1000 bins | Observed Mediator | 0.0099 | 1.5e-04 | 0.78 [0.31, 0.84] | 80% | 3.9e-14 |
+| 7.35M paper recipe, 1000 bins | Confounder + Mediator | 6.2e-04 | 1.9e-04 | 0.26 [0.14, 0.45] | 83% | 2.1e-09 |
+| 7.35M paper recipe, 1000 bins | Back-Door | 6.4e-04 | 5.1e-05 | 0.56 [0.31, 0.78] | 88% | 2.9e-11 |
+| 7.35M paper recipe, 1000 bins | Front-Door | 3.7e-04 | 4.7e-05 | 0.34 [0.28, 0.56] | 96% | 3.8e-17 |
+| 7.35M paper recipe, 1000 bins | Common Effect | 2.6e-04 | 1.8e-05 | 1 [0.98, 1] | 53% | 0.05 |
+| 7.35M paper recipe, 1000 bins | Unobserved Confounder | 0.027 | 0.0046 | 0.43 [0.37, 0.49] | 94% | 1.2e-16 |

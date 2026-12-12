@@ -21,6 +21,7 @@ per-seed medians. All numbers rounded to 2 significant digits.
 - worst case: Observed Mediator #34, CATE NMSE 1200, 319 context rows, 98% treated
 - prior overview, our prior: Do better / no clear difference / Dont better on 1 / 3 / 3 case studies (outcome)
 - prior overview, + hard assignment: Do better / no clear difference / Dont better on 3 / 4 / 0 case studies (outcome)
+- prior overview, + authors' noise: Do better / no clear difference / Dont better on 3 / 4 / 0 case studies (outcome)
 - prior overview, + both: Do better / no clear difference / Dont better on 7 / 0 / 0 case studies (outcome)
 - prior overview, authors' prior: Do better / no clear difference / Dont better on 6 / 1 / 0 case studies (outcome)
 - run do-pfn-s0: 30000 steps, 136.2 min in 2 job(s)

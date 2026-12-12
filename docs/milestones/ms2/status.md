@@ -61,8 +61,8 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | trained and evaluated (5456302) | done |
 | Paper recipe: Do + Dont (seed 0) | trained (262144 steps each) and evaluated (job 5448454, `outputs/eval/paper`) | done |
 | Second prior test (hard assignment + the authors' noise levels, 1.1M, 30k): Do + Dont s0-s4 | trained and evaluated (5456954); report material in `report/threshold-noise/` | done |
-| Third prior test (only the authors' noise, soft assignment kept, 1.1M, 30k): Do + Dont s0-s4 | queued 12-12 11:40: seeds 0-3 as 2-GPU packs on 2h with a continuation each (5458010-17), seed 4 on 7d (5458018); eval chained (5458019, `configs/eval/ms2_noise.yaml`) | 12-12 evening |
-| Paper recipe with 1000 bins (only `n_bins` changed, `configs/train/paper/*_1000bins.yaml`): Do + Dont s0 | Do done (262144 steps); Dont at 251k, last piece running (5456918); eval chained (5456921) | 12-12 afternoon |
+| Third prior test (only the authors' noise, soft assignment kept, 1.1M, 30k): Do + Dont s0-s4 | trained and evaluated (5458019, `configs/eval/ms2_noise.yaml`); report material in `report/noise/` | done |
+| Paper recipe with 1000 bins (only `n_bins` changed, `configs/train/paper/*_1000bins.yaml`): Do + Dont s0 | trained (262144 steps each) and evaluated (5456921, `outputs/eval/paper-1000bins`) | done |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 `outputs/health/notes.log` on Hydra.
@@ -72,6 +72,18 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
+- 2026-12-12 (B): Third prior test done (only the authors' noise, 5 seeds, `report/noise/`):
+  Do-PFN beats Dont-PFN on 3 case studies (Observed Mediator, Common Effect, Unobserved
+  Confounder; outcome), no clear difference on 4, Dont nowhere; the same count as the assignment
+  alone (3/4/0). Only both changes together give 7/0/0 (`report/ours/tab_prior_overview.md`): each
+  change alone removes Dont-PFN's wins, both are needed for Do-PFN to win everywhere. Against the
+  S-learner the noise alone is weak (CATE: S-learner better on 6 of 7). Paper recipe with 1000 bins
+  (7.35M, 262k steps, seed 0, `report/authors/tab_budget.md`): Do-PFN's CATE error at or below the
+  authors' model on every case study (e.g. Back-Door 5.1e-5 vs. 6.9e-5, Observed Mediator 1.5e-4 vs.
+  1.9e-3, Unobserved Confounder 4.6e-3 vs. 4.5e-3), about the same as 100k steps with 1000 bins;
+  Do beats Dont on six case studies (ratios 0.26-0.78), Common Effect no difference (ratio 1.0,
+  p 0.05), as for the authors' model. So the gap of the first paper-recipe run was the 100 bins, not
+  the steps. Report material regenerated (`cluster/ms2_report.sh`, new block `report/noise/`).
 - 2026-12-12 (B): Third prior test queued (only the authors' noise, `configs/data/prior_noise.yaml`):
   the second test changed assignment and noise together, so it cannot say whether the noise alone
   suffices; with this run the prior tests form a 2x2 design (assignment x noise). Report material

@@ -61,6 +61,9 @@ seven case studies (outcome and CATE, 5/5 seeds). Assignment plus noise explain 
 **Third prior test: noise only** (queued 2026-12-12). Our prior with only the authors' noise
 (`configs/data/prior_noise.yaml`, soft assignment kept); completes the 2x2 design assignment x noise.
 Reading: if Do wins on most case studies, the noise alone explains the gap; if not, both are needed.
+Result (2026-12-12, `docs/milestones/ms2/report/noise/`): 3 of 7 for Do, Dont nowhere, the same as
+the assignment alone. Both changes are needed; together they give 7 of 7
+(`report/ours/tab_prior_overview.md`).
 
 **Bin test** (agreed 2026-12-11). The 7.35M model at 30k steps (100 bins) shows a smaller Do/Dont
 gap than the 1.1M model (1000 bins); its validation NLL is better but its point predictions are 5x
@@ -75,6 +78,9 @@ Follow-up (queued 2026-12-11): the paper recipe again with 1000 bins, nothing el
 the paper-recipe run had the same 100 bins.
 Result 100k (2026-12-12): Do-PFN's CATE error at or below the authors' model on every case study
 (seed 0); Do beats Dont everywhere.
+Result paper recipe with 1000 bins (2026-12-12): CATE error at or below the authors' model on every
+case study, about the same as 100k; Do beats Dont on six case studies, Common Effect no difference
+(as the authors' model). The first paper-recipe run's gap to the authors' model was the bins.
 
 ### Analysis plan (agreed 2026-12-10)
 
