@@ -58,6 +58,9 @@ first test (`configs/train/{do,dont}_pfn_threshold_noise.yaml`, eval `ms2_thresh
 Reading: Do now winning on more case studies means the noise explains much of the rest.
 Result (2026-12-12, `docs/milestones/ms2/report/threshold-noise/`): Do-PFN beats Dont-PFN on all
 seven case studies (outcome and CATE, 5/5 seeds). Assignment plus noise explain the gap in G1.
+**Third prior test: noise only** (queued 2026-12-12). Our prior with only the authors' noise
+(`configs/data/prior_noise.yaml`, soft assignment kept); completes the 2x2 design assignment x noise.
+Reading: if Do wins on most case studies, the noise alone explains the gap; if not, both are needed.
 
 **Bin test** (agreed 2026-12-11). The 7.35M model at 30k steps (100 bins) shows a smaller Do/Dont
 gap than the 1.1M model (1000 bins); its validation NLL is better but its point predictions are 5x

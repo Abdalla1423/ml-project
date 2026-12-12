@@ -61,6 +61,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | trained and evaluated (5456302) | done |
 | Paper recipe: Do + Dont (seed 0) | trained (262144 steps each) and evaluated (job 5448454, `outputs/eval/paper`) | done |
 | Second prior test (hard assignment + the authors' noise levels, 1.1M, 30k): Do + Dont s0-s4 | trained and evaluated (5456954); report material in `report/threshold-noise/` | done |
+| Third prior test (only the authors' noise, soft assignment kept, 1.1M, 30k): Do + Dont s0-s4 | queued 12-12 11:40: seeds 0-3 as 2-GPU packs on 2h with a continuation each (5458010-17), seed 4 on 7d (5458018); eval chained (5458019, `configs/eval/ms2_noise.yaml`) | 12-12 evening |
 | Paper recipe with 1000 bins (only `n_bins` changed, `configs/train/paper/*_1000bins.yaml`): Do + Dont s0 | Do done (262144 steps); Dont at 251k, last piece running (5456918); eval chained (5456921) | 12-12 afternoon |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
@@ -71,6 +72,12 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
+- 2026-12-12 (B): Third prior test queued (only the authors' noise, `configs/data/prior_noise.yaml`):
+  the second test changed assignment and noise together, so it cannot say whether the noise alone
+  suffices; with this run the prior tests form a 2x2 design (assignment x noise). Report material
+  updated: `report/ours/fig_prior_overview` and `tab_prior_overview.md` (Do vs. Dont per case study
+  for our prior, the prior tests and the authors' prior), budget table of `report/authors/` with
+  the 1000-bin runs and the paper recipe (`cluster/ms2_report.sh`).
 - 2026-12-12 (B): Second prior test done (hard assignment + the authors' noise, 5 seeds,
   `report/threshold-noise/`): Do-PFN beats Dont-PFN on all seven case studies, outcome and CATE,
   5/5 seeds each (outcome ratios 0.27-0.66, Common Effect 0.96). With only the assignment it was 3
