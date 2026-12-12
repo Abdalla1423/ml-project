@@ -69,6 +69,10 @@ def test_threshold_test_configs_differ_only_in_prior_and_target() -> None:  # ms
         assert noise.pop("data") == "configs/data/prior_threshold_noise.yaml"
         noise["train"].pop("out_dir")
         assert noise == test
+        only = load_yaml(REPO_ROOT / "configs/train" / f"{name}_noise.yaml")  # third prior test
+        assert only.pop("data") == "configs/data/prior_noise.yaml"
+        only["train"].pop("out_dir")
+        assert only == test
 
 
 def test_budget_and_paper_dont_pfn_configs_differ_only_in_target() -> None:  # req ms2 I6 (plan.md)

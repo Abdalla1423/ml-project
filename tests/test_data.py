@@ -572,3 +572,12 @@ def test_noise_test_prior_changes_only_the_noise() -> None:  # ms2 second prior 
     for seed in range(3):
         sample = sampler.sample(seed, **SMALL)
         assert torch.isfinite(sample.data.X_ob).all()
+
+
+def test_noise_only_prior_is_prior_with_the_noise_of_the_noise_test() -> None:  # ms2 third prior test
+    config = load_prior_config(REPO_ROOT / "configs/data/prior_noise.yaml")
+    default = load_prior_config(REPO_ROOT / "configs/data/prior.yaml")
+    both = load_prior_config(REPO_ROOT / "configs/data/prior_threshold_noise.yaml")
+    assert config.assignment == "bernoulli"
+    assert config == PriorConfig(**{**both.__dict__, "assignment": "bernoulli"})
+    assert {k for k in config.__dict__ if config.__dict__[k] != default.__dict__[k]} == {"scm"}
