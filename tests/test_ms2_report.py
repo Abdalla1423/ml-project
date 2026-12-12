@@ -45,3 +45,17 @@ def test_holds_rule(tmp_path: Path) -> None:
     (row,) = REPORT["significance_table"](REPORT["seed_mean"](same), same, [("outcome_nmse", "do-pfn", "dont-pfn")],
                                           ["observed_confounder"], tmp_path, "tab")
     assert row["verdict"] in ("n/a", "no clear difference")
+
+
+def test_prior_overview_counts_verdicts_per_prior(tmp_path: Path) -> None:
+    # Prior "a": Do-PFN half of Dont-PFN's error; prior "b": twice; prior "c": no results yet.
+    for name, factor in (("a", 0.5), ("b", 2.0)):
+        for method, f in (("do-pfn", factor), ("dont-pfn", 1.0)):
+            for seed in range(5):
+                _write(tmp_path / name, _scores(method, [seed], f), f"{method}-s{seed}")
+    entries = [("a", tmp_path / "a"), ("b", tmp_path / "b"), ("c", tmp_path / "c")]
+    key = REPORT["prior_overview"](entries, tmp_path)
+    assert key[0].endswith("1 / 0 / 0 case studies (outcome)") and key[1].endswith("0 / 0 / 1 case studies (outcome)")
+    table = (tmp_path / "tab_prior_overview.md").read_text()
+    assert "| Observed Confounder | Do (0.5) | Dont (2) |" in table and "Not yet available: c" in table
+    assert (tmp_path / "fig_prior_overview.png").exists()

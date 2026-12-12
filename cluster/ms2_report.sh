@@ -12,6 +12,11 @@ python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2 --train-dir output
   --budget "1.1M 30k (5 seeds)=outputs/eval/ms2" \
   --budget "1.1M 100k=outputs/eval/budget-ours-small-100k" \
   --budget "7.35M 30k=outputs/eval/budget-ours-large-30k" \
+  --prior-overview "our prior=outputs/eval/ms2" \
+  --prior-overview "+ hard assignment=outputs/eval/ms2-threshold" \
+  --prior-overview "+ authors' noise=outputs/eval/ms2-noise" \
+  --prior-overview "+ both=outputs/eval/ms2-threshold-noise" \
+  --prior-overview "authors' prior=outputs/eval/ms2-authors" \
   --out $R/ours
 python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-authors outputs/eval/ms2 --train-dir outputs/train/authors \
   --compare-eval-dir outputs/eval/ms2 --labels "authors' prior" "our prior" \
@@ -19,6 +24,10 @@ python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-authors outputs/ev
   --budget "1.1M 30k (5 seeds)=outputs/eval/ms2-authors" \
   --budget "1.1M 100k=outputs/eval/budget-authors-small-100k" \
   --budget "7.35M 30k=outputs/eval/budget-authors-large-30k" \
+  --budget "7.35M 30k, 1000 bins=outputs/eval/budget-authors-large-30k-1000bins" \
+  --budget "7.35M 100k, 1000 bins=outputs/eval/budget-authors-large-100k-1000bins" \
+  --budget "7.35M paper recipe (262k)=outputs/eval/paper" \
+  --budget "7.35M paper recipe, 1000 bins=outputs/eval/paper-1000bins" \
   --out $R/authors
 # Prior test: our prior with hard (threshold) treatment assignment; baselines from outputs/eval/ms2.
 python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-threshold outputs/eval/ms2 \

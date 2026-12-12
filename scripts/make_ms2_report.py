@@ -241,6 +241,22 @@ def significance_table(per_dataset: pd.DataFrame, scores: pd.DataFrame, comparis
                        datasets: list[str], out: Path, name: str) -> list[dict]:
     """Paired Wilcoxon tests (``metric``, ``a``, ``b``) per dataset, Holm-corrected over the datasets of
     one comparison, with the per-seed check and the verdict of the "holds" rule (plan.md)."""
+    rows = significance_rows(per_dataset, scores, comparisons, datasets)
+    lines = ["| Error | Comparison (A vs B) | Dataset | n | A better on | ratio A/B [95% CI] | p (Holm) | seeds agree | verdict |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        share = f"{r['a_better']:.0%}" if np.isfinite(r["a_better"]) else "n/a"
+        ratio = f"{sig(r['ratio'])} [{sig(r['ratio_ci'][0])}, {sig(r['ratio_ci'][1])}]"
+        lines.append(f"| {METRIC_NAMES[r['metric']]} | {SHORT[r['a']]} vs {SHORT[r['b']]} | {TITLES[r['dataset']]}"
+                     f" | {r['n']} | {share} | {ratio} | {sig(r['p_holm'])} | {r['seeds_agree']}/{r['n_seeds']}"
+                     f" | {r['verdict']} |")
+    (out / f"{name}.md").write_text("\n".join(lines) + "\n")
+    return rows
+
+
+def significance_rows(per_dataset: pd.DataFrame, scores: pd.DataFrame, comparisons: list[tuple[str, str, str]],
+                      datasets: list[str]) -> list[dict]:
+    """The tests of :func:`significance_table`, one dict per comparison and dataset."""
     rng = np.random.default_rng(1)
     rows = []
     for metric, a, b in comparisons:
@@ -261,15 +277,6 @@ def significance_table(per_dataset: pd.DataFrame, scores: pd.DataFrame, comparis
             row["verdict"] = ("n/a" if not np.isfinite(row["p_holm"]) else
                               ("A better" if row["a_better"] > 0.5 else "B better") if holds else "no clear difference")
         rows += block
-    lines = ["| Error | Comparison (A vs B) | Dataset | n | A better on | ratio A/B [95% CI] | p (Holm) | seeds agree | verdict |",
-             "|---|---|---|---|---|---|---|---|---|"]
-    for r in rows:
-        share = f"{r['a_better']:.0%}" if np.isfinite(r["a_better"]) else "n/a"
-        ratio = f"{sig(r['ratio'])} [{sig(r['ratio_ci'][0])}, {sig(r['ratio_ci'][1])}]"
-        lines.append(f"| {METRIC_NAMES[r['metric']]} | {SHORT[r['a']]} vs {SHORT[r['b']]} | {TITLES[r['dataset']]}"
-                     f" | {r['n']} | {share} | {ratio} | {sig(r['p_holm'])} | {r['seeds_agree']}/{r['n_seeds']}"
-                     f" | {r['verdict']} |")
-    (out / f"{name}.md").write_text("\n".join(lines) + "\n")
     return rows
 
 
@@ -436,6 +443,68 @@ def plot_prior_ratio(per_dataset: pd.DataFrame, other: pd.DataFrame, labels: tup
     save(fig, out, "fig_prior_ratio")
 
 
+def prior_overview(entries: list[tuple[str, Path]], out: Path) -> list[str]:
+    """Do-PFN vs. Dont-PFN per case study on several priors (the prior tests, plan.md): one ratio figure
+    (``fig_prior_overview``) and the verdicts of the "holds" rule (``tab_prior_overview.md``).
+
+    ``entries`` are (label, eval folder with Do-PFN and Dont-PFN scores); folders without scores are
+    listed as missing. Returns one key-number line per prior.
+    """
+    found = []
+    for label, eval_dir in entries:
+        if (eval_dir / "scores").is_dir() and list((eval_dir / "scores").glob("dont-pfn-s*.csv")):
+            scores = load_scores([eval_dir])[0]
+            scores = scores[scores.method.isin(["do-pfn", "dont-pfn"])]
+            found.append((label, scores, seed_mean(scores)))
+    if not found:
+        return []
+    cases = [c for c in CASES if all(c in set(per.dataset) for _, _, per in found)]
+    rng = np.random.default_rng(4)
+    fig, ax = plt.subplots(figsize=(8, 3.4), layout="constrained")
+    # Grey levels of the priors (ordered as given), not the method colours.
+    greys = np.linspace(0.0, 0.7, len(found))
+    width = 0.6 / max(1, len(found) - 1)
+    for i, ((label, _, per), grey) in enumerate(zip(found, greys, strict=True)):
+        tests = [paired_test(per, "outcome_nmse", "do-pfn", "dont-pfn", c, rng) for c in cases]
+        x = np.arange(len(cases)) - 0.3 + i * width
+        ratio = np.array([t["ratio"] for t in tests])
+        low, high = (np.array([t["ratio_ci"][k] for t in tests]) for k in (0, 1))
+        ax.errorbar(x, ratio, yerr=[ratio - low, high - ratio], fmt="osD^v"[i % 5], color=str(grey),
+                    capsize=2, markersize=4, label=label)
+    ax.axhline(1, color="black", linewidth=0.8)
+    ax.set(yscale="log", xticks=range(len(cases)), ylabel="Do-PFN / Dont-PFN\n(outcome error, median ratio)")
+    ax.set_xticklabels([TITLES[c] for c in cases], rotation=20, ha="right", fontsize=8)
+    ax.legend(frameon=False, fontsize=7, ncol=min(3, len(found)))
+    ax.grid(axis="y", alpha=0.2)
+    ax.spines[["top", "right"]].set_visible(False)
+    save(fig, out, "fig_prior_overview")
+
+    word = {"A better": "Do", "B better": "Dont", "no clear difference": "-", "n/a": "n/a"}
+    lines, key = [], []
+    for metric in ("outcome_nmse", "cate_nmse"):
+        verdicts = {label: {r["dataset"]: r for r in significance_rows(per, scores, [(metric, "do-pfn", "dont-pfn")], cases)}
+                    for label, scores, per in found}
+        lines += [f"**{METRIC_NAMES[metric]}**: better model by the 'holds' rule (median ratio Do/Dont)", "",
+                  "| Case study | " + " | ".join(label for label, _, _ in found) + " |",
+                  "|---|" + "---|" * len(found)]
+        for case in cases:
+            cells = [f"{word[v[case]['verdict']]} ({sig(v[case]['ratio'])})" for v in verdicts.values()]
+            lines.append(f"| {TITLES[case]} | " + " | ".join(cells) + " |")
+        counts = []
+        for label, v in verdicts.items():
+            n = {w: sum(word[r["verdict"]] == w for r in v.values()) for w in ("Do", "-", "Dont")}
+            counts.append(f"{n['Do']} / {n['-']} / {n['Dont']}")
+            if metric == "outcome_nmse":
+                key.append(f"prior overview, {label}: Do better / no clear difference / Dont better on "
+                           f"{n['Do']} / {n['-']} / {n['Dont']} case studies (outcome)")
+        lines += ["| Do / - / Dont | " + " | ".join(counts) + " |", ""]
+    missing = [label for label, d in entries if label not in {f[0] for f in found}]
+    if missing:
+        lines.append("Not yet available: " + ", ".join(missing))
+    (out / "tab_prior_overview.md").write_text("\n".join(lines) + "\n")
+    return key
+
+
 # --- Setup sheet (requirement L1: numbers in the report come from here, not typed by hand) -------
 
 
@@ -494,6 +563,8 @@ def main() -> None:
                         help="Do/Dont results on the other prior, for the ratio figure (fig_prior_ratio).")
     parser.add_argument("--labels", nargs=2, default=["this prior", "other prior"],
                         help="Legend labels of --eval-dir and --compare-eval-dir in fig_prior_ratio.")
+    parser.add_argument("--prior-overview", action="append", default=[], metavar="LABEL=DIR",
+                        help="Do/Dont results of one prior for fig/tab_prior_overview (repeat, in plot order).")
     parser.add_argument("--budget", action="append", default=[], metavar="LABEL=DIR",
                         help="Budget or size run (seed 0) for tab_budget, e.g. '1.1M 100k=outputs/eval/budget-ours-small-100k'.")
     parser.add_argument("--cost-eval-dir", type=Path, default=None,
@@ -525,6 +596,8 @@ def main() -> None:
     cases_info = [] if args.no_cases else plot_cases(per_dataset, scores, sources, args.out)
     if args.compare_eval_dir:
         plot_prior_ratio(per_dataset, seed_mean(load_scores([args.compare_eval_dir])[0]), tuple(args.labels), args.out)
+    overview_key = prior_overview([(e.split("=", 1)[0], Path(e.split("=", 1)[1])) for e in args.prior_overview],
+                                  args.out) if args.prior_overview else []
     if args.budget:
         budget_table([(entry.split("=", 1)[0], Path(entry.split("=", 1)[1])) for entry in args.budget],
                      ["prior", "prior_authors", *CASES],
@@ -553,6 +626,7 @@ def main() -> None:
     for info in cases_info:
         key.append(f"{info['case']} case: {TITLES[info['dataset']]} #{info['index']}, CATE NMSE {sig(info['cate_nmse'])},"
                    f" {info['n_ob']} context rows, {info['treated_share']:.0%} treated")
+    key += overview_key
     for name, run in sorted(sheet["runs"].items()):
         key.append(f"run {name}: {run['steps']} steps, {run['minutes']} min in {run['jobs']} job(s)")
     write_index(args.out, {
@@ -565,6 +639,8 @@ def main() -> None:
         "fig_training": "Validation NLL of all Do-PFN and Dont-PFN runs, each on its own training target.",
         "fig_prior_ratio": "Median per-dataset ratio of the outcome errors Do-PFN / Dont-PFN with 95% interval, "
                            "per case study, on both priors (below 1: Do-PFN better).",
+        "fig_prior_overview": "Median per-dataset ratio Do-PFN / Dont-PFN (outcome error) with 95% interval per "
+                              "case study, for our prior, the prior tests and the authors' prior (below 1: Do-PFN better).",
         "fig_cases": "Best, median and worst case-study dataset of Do-PFN (seed-mean CATE error), with the seed-0 "
                      "predicted interventional outcomes (R6).",
     }, {
@@ -573,6 +649,8 @@ def main() -> None:
         "tab_ate.md/.tex": "ATE NMSE, same format.",
         "tab_significance.md": "Paired Wilcoxon tests over datasets, Holm-corrected per comparison; ratio A/B, "
                                "seeds agreeing and the verdict of the 'holds' rule (R5, G3).",
+        "tab_prior_overview.md": "Do-PFN vs. Dont-PFN per case study and prior: verdict of the 'holds' rule and "
+                                 "median ratio, outcome and CATE; counts Do / no clear difference / Dont.",
         "tab_budget.md": "Budget and size runs (seed 0): Do-PFN errors and Do/Dont ratio (Methodology).",
         "tab_cost.md": "Training and inference cost (discussion).",
         "setup.json": "Setup numbers from configs, checkpoints and logs (L1).",
