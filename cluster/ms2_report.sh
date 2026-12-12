@@ -25,4 +25,9 @@ python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-threshold outputs/
   --train-dir outputs/train/threshold \
   --compare-eval-dir outputs/eval/ms2 --labels "hard assignment" "our prior" \
   --out $R/threshold
+# Second prior test: hard assignment plus the authors' noise levels.
+python scripts/make_ms2_report.py --eval-dir outputs/eval/ms2-threshold-noise outputs/eval/ms2 \
+  --train-dir outputs/train/threshold-noise \
+  --compare-eval-dir outputs/eval/ms2-threshold --labels "hard assignment + authors' noise" "hard assignment" \
+  --out $R/threshold-noise
 echo REPORT DONE
