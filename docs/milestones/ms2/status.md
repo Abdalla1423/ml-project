@@ -43,7 +43,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | S3 | done | `marvinsxtr` is a collaborator of the GitHub repo (checked with `gh api`). |
 | S4, S5 | open | Tag `ms2`, ISIS. |
 
-## Run tracker (updated 2026-12-11, 18:00; cluster state from `sacct`/`squeue`)
+## Run tracker (updated 2026-12-12, 11:30; cluster state from `sacct`/`squeue`)
 
 | Runs | State | Expected |
 |---|---|---|
@@ -58,10 +58,10 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | Paper recipe: timing test | done: 0.18 s/step on an A100 (job 5447980), so about 13.5 h per run | done |
 | Prior test (our prior, hard assignment, 1.1M, 30k): Do + Dont s0-s4 | trained and evaluated (job 5452354; seed 2 split into two 1-GPU jobs, the cluster was full); report material in `report/threshold/` | done |
 | Bin test (7.35M, 1000 bins instead of 100, authors' prior, 30k): Do + Dont s0 | trained and evaluated (5452143 hit the 2h limit on 4 CPU cores, finished by 5456301 with 16) | done |
-| Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | training since 15:25 (5452069, 2d; Dont had a loss spike at step 62k, recovered by 64k); eval chained with 16 CPU cores (5456302) | 12-12 early morning |
+| Bin test follow-up (7.35M, 1000 bins, 100k, authors' prior): Do + Dont s0 | trained and evaluated (5456302) | done |
 | Paper recipe: Do + Dont (seed 0) | trained (262144 steps each) and evaluated (job 5448454, `outputs/eval/paper`) | done |
-| Second prior test (hard assignment + the authors' noise levels, 1.1M, 30k): Do + Dont s0-s4 | queued 12-11 21:30: seeds 0-3 as 2-GPU packs on 2h with a continuation each (5456945-52), seed 4 on 7d (5456953); eval chained (5456954, `configs/eval/ms2_threshold_noise.yaml`) | 12-12 |
-| Paper recipe with 1000 bins (only `n_bins` changed, `configs/train/paper/*_1000bins.yaml`): Do + Dont s0 | queued 12-11 20:40, each as 5 chained 5h jobs (Do 5456911-17, Dont 5456913-20); eval chained (5456921, `configs/eval/paper_1000bins.yaml`) | 12-12 late evening |
+| Second prior test (hard assignment + the authors' noise levels, 1.1M, 30k): Do + Dont s0-s4 | trained and evaluated (5456954); report material in `report/threshold-noise/` | done |
+| Paper recipe with 1000 bins (only `n_bins` changed, `configs/train/paper/*_1000bins.yaml`): Do + Dont s0 | Do done (262144 steps); Dont at 251k, last piece running (5456918); eval chained (5456921) | 12-12 afternoon |
 
 Checks by the monitoring script (`cluster/check_runs.py`, every 5 min) land in
 `outputs/health/notes.log` on Hydra.
@@ -71,6 +71,16 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
+- 2026-12-12 (B): Second prior test done (hard assignment + the authors' noise, 5 seeds,
+  `report/threshold-noise/`): Do-PFN beats Dont-PFN on all seven case studies, outcome and CATE,
+  5/5 seeds each (outcome ratios 0.27-0.66, Common Effect 0.96). With only the assignment it was 3
+  of 7, on our unchanged prior Dont won on 3. So assignment plus noise explain why G1 fails on our
+  prior. Against the S-learner it is still weaker than on the authors' prior (better on Observed
+  Mediator and Unobserved Confounder, no clear difference on four, worse on Common Effect); the
+  rest is mechanisms and graph. Bin test 100k (7.35M, 1000 bins, seed 0): Do-PFN improves further
+  over 30k and its CATE error is at or below the authors' model on every case study (e.g. Back-Door
+  5.4e-5 vs. 6.9e-5, Observed Confounder 9.0e-5 vs. 1.1e-4, Unobserved Confounder 4.6e-3 vs.
+  4.5e-3); Do beats Dont everywhere (p <= 6e-9).
 - 2026-12-11 (B): Second prior test queued (`configs/data/prior_threshold_noise.yaml`): the hard
   assignment explains why Dont won on our prior but not the whole gap (Do wins on 3 case studies,
   on the authors' prior on 6). Next candidate from paper-notes.md ("Differences"): noise, ours about

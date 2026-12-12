@@ -1,0 +1,233 @@
+{
+  "runs": {
+    "do-pfn-s0": {
+      "steps": 30000,
+      "minutes": 92.3,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "interventional",
+      "seed": 0
+    },
+    "do-pfn-s1": {
+      "steps": 30000,
+      "minutes": 136.3,
+      "jobs": 2,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "interventional",
+      "seed": 1
+    },
+    "do-pfn-s2": {
+      "steps": 30000,
+      "minutes": 92.0,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "interventional",
+      "seed": 2
+    },
+    "do-pfn-s3": {
+      "steps": 30000,
+      "minutes": 92.0,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "interventional",
+      "seed": 3
+    },
+    "do-pfn-s4": {
+      "steps": 30000,
+      "minutes": 92.6,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "interventional",
+      "seed": 4
+    },
+    "dont-pfn-s0": {
+      "steps": 30000,
+      "minutes": 92.8,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "observational",
+      "seed": 0
+    },
+    "dont-pfn-s1": {
+      "steps": 30000,
+      "minutes": 135.6,
+      "jobs": 2,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "observational",
+      "seed": 1
+    },
+    "dont-pfn-s2": {
+      "steps": 30000,
+      "minutes": 92.5,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "observational",
+      "seed": 2
+    },
+    "dont-pfn-s3": {
+      "steps": 30000,
+      "minutes": 95.8,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "observational",
+      "seed": 3
+    },
+    "dont-pfn-s4": {
+      "steps": 30000,
+      "minutes": 91.0,
+      "jobs": 1,
+      "parameters": 1085800,
+      "git_commit": "unknown",
+      "target": "observational",
+      "seed": 4
+    }
+  },
+  "model_config": {
+    "n_bins": 1000,
+    "d_model": 128,
+    "n_heads": 4,
+    "n_layers": 4,
+    "d_ff": 256,
+    "dropout": 0.0
+  },
+  "train_config": {
+    "steps": 30000,
+    "batch_size": 16,
+    "lr": 0.0003,
+    "weight_decay": 0.0,
+    "warmup_steps": 1000,
+    "grad_clip": 1.0,
+    "n_train_min": 50,
+    "n_train_max": 1000,
+    "n_test": 200,
+    "n_rows": null,
+    "target": "interventional",
+    "val_every": 500,
+    "n_val_datasets": 256,
+    "val_batch_size": 32,
+    "n_border_datasets": 1000,
+    "border_tail_quantile": 0.0,
+    "log_every": 50,
+    "checkpoint_every": 500,
+    "num_workers": 3,
+    "max_minutes": 105.0,
+    "activation_checkpointing": false,
+    "mixed_precision": false,
+    "out_dir": "outputs/train/threshold-noise/do-pfn-s0",
+    "seed": 0,
+    "device": "cuda"
+  },
+  "prior_config": {
+    "graph": {
+      "num_nodes": {
+        "distribution": "discrete_uniform",
+        "distribution_parameters": {
+          "low": 3,
+          "high": 10
+        }
+      },
+      "edge_prob": {
+        "distribution": "logarithmic",
+        "distribution_parameters": {
+          "low": 0.25,
+          "high": 0.5
+        }
+      },
+      "features_per_node": {
+        "distribution": "discrete_uniform",
+        "distribution_parameters": {
+          "low": 1,
+          "high": 3
+        }
+      },
+      "dropout_prob": {
+        "distribution": "uniform",
+        "distribution_parameters": {
+          "low": 0.0,
+          "high": 0.3
+        }
+      }
+    },
+    "scm": {
+      "root_std_dist": {
+        "distribution": "uniform",
+        "distribution_parameters": {
+          "low": 1.0,
+          "high": 3.0
+        }
+      },
+      "non_root_std_dist": {
+        "distribution": "exponential",
+        "distribution_parameters": {
+          "rate": 20.0
+        }
+      }
+    },
+    "m_min": 10,
+    "m_max": 2200,
+    "min_test": 10,
+    "max_treatment_children": 3,
+    "confounder_prob": 0.0,
+    "max_extra_parents": 2,
+    "treated_fraction": [
+      0.0,
+      1.0
+    ],
+    "assignment": "threshold",
+    "max_attempts": 100,
+    "source": "ours"
+  },
+  "evaluation": {
+    "datasets": {
+      "prior": 256,
+      "observed_confounder": 100,
+      "observed_mediator": 100,
+      "confounder_mediator": 100,
+      "unobserved_confounder": 100,
+      "backdoor_criterion": 100,
+      "frontdoor_criterion": 100,
+      "common_effect": 100
+    },
+    "seeds": {
+      "do-pfn": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "do-pfn-authors": [
+        0
+      ],
+      "dont-pfn": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "group-means": [
+        0
+      ],
+      "s-learner": [
+        0,
+        1,
+        2
+      ],
+      "t-learner": [
+        0,
+        1,
+        2
+      ]
+    }
+  }
+}

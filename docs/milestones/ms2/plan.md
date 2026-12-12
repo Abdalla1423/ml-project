@@ -1,6 +1,6 @@
 # Milestone 2 plan
 
-## Current state (read first; updated 2026-12-11, 18:00)
+## Current state (read first; updated 2026-12-12)
 
 Frame (sheet): reproduce two results of the paper **at small scale, building on the ms1
 prototype**; what counts is whether the qualitative findings hold and how sure we are. Differences
@@ -56,6 +56,8 @@ noise levels (`configs/data/prior_threshold_noise.yaml`: root std U[1, 3], non-r
 Exponential(rate 20), mean 0.05 as their 0.3 * Beta(1, 5); ours is about 4x larger), all else as the
 first test (`configs/train/{do,dont}_pfn_threshold_noise.yaml`, eval `ms2_threshold_noise.yaml`).
 Reading: Do now winning on more case studies means the noise explains much of the rest.
+Result (2026-12-12, `docs/milestones/ms2/report/threshold-noise/`): Do-PFN beats Dont-PFN on all
+seven case studies (outcome and CATE, 5/5 seeds). Assignment plus noise explain the gap in G1.
 
 **Bin test** (agreed 2026-12-11). The 7.35M model at 30k steps (100 bins) shows a smaller Do/Dont
 gap than the 1.1M model (1000 bins); its validation NLL is better but its point predictions are 5x
@@ -68,6 +70,8 @@ Do/Dont gap is back (status.md log).
 Follow-up (queued 2026-12-11): the paper recipe again with 1000 bins, nothing else changed
 (`configs/train/paper/{do,dont}_pfn_1000bins.yaml`, eval `configs/eval/paper_1000bins.yaml`), since
 the paper-recipe run had the same 100 bins.
+Result 100k (2026-12-12): Do-PFN's CATE error at or below the authors' model on every case study
+(seed 0); Do beats Dont everywhere.
 
 ### Analysis plan (agreed 2026-12-10)
 
