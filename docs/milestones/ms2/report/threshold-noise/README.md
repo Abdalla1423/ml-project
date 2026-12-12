@@ -39,6 +39,7 @@ per-seed medians. All numbers rounded to 2 significant digits.
 | `fig_seed_spread` | Median outcome error of each training seed (R5). |
 | `fig_training` | Validation NLL of all Do-PFN and Dont-PFN runs, each on its own training target. |
 | `fig_prior_ratio` | Median per-dataset ratio of the outcome errors Do-PFN / Dont-PFN with 95% interval, per case study, on both priors (below 1: Do-PFN better). |
+| `fig_prior_overview` | Median per-dataset ratio Do-PFN / Dont-PFN (outcome error) with 95% interval per case study, for our prior, the prior tests and the authors' prior (below 1: Do-PFN better). |
 | `fig_cases` | Best, median and worst case-study dataset of Do-PFN (seed-mean CATE error), with the seed-0 predicted interventional outcomes (R6). |
 
 ## Tables
@@ -49,6 +50,7 @@ per-seed medians. All numbers rounded to 2 significant digits.
 | `tab_cate.md/.tex` | CATE NMSE, same format (R4). |
 | `tab_ate.md/.tex` | ATE NMSE, same format. |
 | `tab_significance.md` | Paired Wilcoxon tests over datasets, Holm-corrected per comparison; ratio A/B, seeds agreeing and the verdict of the 'holds' rule (R5, G3). |
+| `tab_prior_overview.md` | Do-PFN vs. Dont-PFN per case study and prior: verdict of the 'holds' rule and median ratio, outcome and CATE; counts Do / no clear difference / Dont. |
 | `tab_budget.md` | Budget and size runs (seed 0): Do-PFN errors and Do/Dont ratio (Methodology). |
 | `tab_cost.md` | Training and inference cost (discussion). |
 | `setup.json` | Setup numbers from configs, checkpoints and logs (L1). |
