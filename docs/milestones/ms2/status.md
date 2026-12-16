@@ -31,7 +31,7 @@ ms1 model (1.1M parameters), Do-PFN and Dont-PFN, 30000 steps, 5 seeds each, on 
 | R3 Do vs. Dont figure | done | `fig_do_vs_dont` for both priors in `docs/milestones/ms2/report/{authors,ours}/`. |
 | R4 CATE grouped | done | `fig_cate`, Unobserved Confounder marked as the only hidden confounder (D13). |
 | R5 Variance | done | All 5 seeds of Do and Dont on both priors evaluated; seed std, per-seed check and Holm in `tab_*`, `fig_seed_spread`. |
-| R6 Best/median/worst | figure done | `fig_cases` (picked by seed-mean CATE). Worst case on our prior: Observed Mediator #34, 98% treated; the explanation is still to write. |
+| R6 Best/median/worst | figure and analysis done | `fig_cases` (picked by seed-mean CATE). Worst case on both priors: Observed Mediator #34; mostly the normalization (log 2026-12-16). Missing: report text. |
 | Methodology | open (report) | Material: `plan.md` (pilot, re-check of the setup, bin-border bug, budget runs), `docs/paper-notes.md` (authors' recipe from their checkpoint). |
 | Discussion | open (report) | Cost done on one A100 (`tab_cost.md`): Do-/Dont-PFN 0.008 s per dataset, authors' model 0.32 s, S-/T-learner 0.87/1.2 s; training about 70 min per run. |
 | L1 Report = code | code done | `setup.json` from configs and logs (`make_ms2_report.py`). The report check itself is open. |
@@ -72,6 +72,14 @@ evaluated: G1/G2 per prior, does budget or size change the finding.
 
 ## Log
 
+- 2026-12-16 (B): R6 worst case checked (stored predictions on Hydra, one-off script): Observed
+  Mediator #34 has 319 context rows, 98% treated (6 untreated); all 80 query rows are under
+  do(t = 0), where the true outcome is almost constant (range 0.0022), and the errors are divided
+  by that range squared. True CATE -0.636; Do-PFN on the authors' prior predicts -0.633 to -0.650
+  (5 seeds), a 2% error that becomes a normalized MSE of 0.1-34. Group means and T-learner about
+  0.01, S-learner predicts -0.07 (NMSE 6.4e4). So the worst case comes mostly from the
+  normalization. `report-brief.md` written: context for the report (goals, runs and why, results,
+  outline, code changes, open items).
 - 2026-12-12 (B): Third prior test done (only the authors' noise, 5 seeds, `report/noise/`):
   Do-PFN beats Dont-PFN on 3 case studies (Observed Mediator, Common Effect, Unobserved
   Confounder; outcome), no clear difference on 4, Dont nowhere; the same count as the assignment
