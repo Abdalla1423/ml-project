@@ -51,3 +51,30 @@ def normalized_mse(
     if not np.isfinite(scale) or scale < 0:
         raise ValueError("scale must be finite and nonnegative.")
     return error / scale**2 if scale else float("nan")
+
+
+def dataset_scores(
+    y_in: np.ndarray, cate: np.ndarray, y_in_pred: np.ndarray, cate_pred: np.ndarray
+) -> dict[str, float]:
+    """Normalized errors of one test dataset (ms2, paper Appendix D.2).
+
+    Outcome, CATE and ATE errors are all divided by the squared range of the *true interventional
+    outcomes* of the dataset, as the ms2 sheet requires; the ATE error is the normalized squared
+    error of the mean CATE (it does not explode for ATE -> 0, unlike ``ate_relative_error``).
+    NaN if the outcomes are constant (range 0).
+
+    Returns:
+        ``outcome_nmse``, ``cate_nmse``, ``ate_nmse`` and the ``range`` used.
+    """
+    y_in, cate = _vector(y_in, "y_in"), _vector(cate, "cate")
+    scale = float(np.ptp(y_in))
+    if not scale:
+        return {"outcome_nmse": float("nan"), "cate_nmse": float("nan"), "ate_nmse": float("nan"), "range": 0.0}
+    cate_pred = _vector(cate_pred, "cate_pred")
+    ate_error = (float(np.mean(cate_pred)) - float(np.mean(cate))) / scale
+    return {
+        "outcome_nmse": normalized_mse(y_in, y_in_pred, scale=scale),
+        "cate_nmse": normalized_mse(cate, cate_pred, scale=scale),
+        "ate_nmse": ate_error**2,
+        "range": scale,
+    }

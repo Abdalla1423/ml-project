@@ -1,0 +1,14 @@
+# ms2 test of the prior explanation (plan.md, "Test: hard treatment assignment"): Do-PFN and Dont-PFN
+# trained on our prior with hard treatment assignment (configs/train/{do,dont}_pfn_threshold.yaml),
+# checkpoints in outputs/train/threshold/<method>-s<seed>/, on the seven case studies.
+# The baselines do not depend on the prior: configs/eval/ms2.yaml.
+#   bash cluster/hydra.sh evaluate-ms2 --config configs/eval/ms2_threshold.yaml
+datasets: [observed_confounder, observed_mediator, confounder_mediator,
+           unobserved_confounder, backdoor_criterion, frontdoor_criterion, common_effect]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  do-pfn: [0, 1, 2, 3, 4]
+  dont-pfn: [0, 1, 2, 3, 4]
+checkpoint_dir: outputs/train/threshold
+out_dir: outputs/eval/ms2-threshold

@@ -29,4 +29,5 @@ Each milestone gets its own folder `msN/` with the same four files:
 
 | Milestone | Topic | Status |
 |---|---|---|
-| ms1 | Data and Prototype | in progress |
+| ms1 | Data and Prototype | submitted |
+| ms2 | Reproducing a Result | in progress |

@@ -20,6 +20,9 @@ dependencies = [
 dev = ["pytest"]
 # Only needed to convert the Do-PFN case-study pickles (scripts/generate_data.py case-studies).
 case-studies = ["dill", "pandas", "scipy", "tqdm"]
+# S- and T-learner baselines of ms2 (decision D11): TabPFN v2 weights, no telemetry. Needs
+# scikit-learn < 1.7, so it gets its own environment/container (cluster/dopfn-tabpfn.def).
+tabpfn = ["tabpfn==2.0.9"]
 
 # Installs our package `dopfn` and the copied Do-PFN-prior package `dopfnprior`
 # (Do-PFN-prior/, see docs/third-party.md).

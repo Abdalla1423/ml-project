@@ -191,7 +191,8 @@ def show(
         obs_ax.sharex(in_ax)
         obs_ax.sharey(in_ax)
         for ax, coords, X, y, heading in (
-            (obs_ax, x_ob, X_ob, y_ob, "Observational" if graphs is not None else f"{label} · observational"),
+            # Without a graph column the row name goes on its own line, so a long name stays in its panel.
+            (obs_ax, x_ob, X_ob, y_ob, "Observational" if graphs is not None else f"{label}\nObservational"),
             (in_ax, x_in, X_in, y_in, "Interventional"),
         ):
             for t, color in enumerate(("#0072B2", "#B44A00")):

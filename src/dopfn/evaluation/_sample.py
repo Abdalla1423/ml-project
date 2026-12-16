@@ -10,7 +10,8 @@ from dopfn.evaluation.metrics import _vector
 def unpack_sample(sample: Any) -> tuple[np.ndarray, ...]:
     """Return observational data, intervention queries, and query CATE labels."""
     # TODO(team): D1 - adapt here if the loader's final tuple format changes.
-    X_ob, y_ob, X_in, y_in, _, cate = sample
+    # A CausalDataset has a seventh field (t_in_ob); plain 6-tuples are accepted too.
+    X_ob, y_ob, X_in, y_in, _, cate = tuple(sample)[:6]
     X_ob, X_in = np.asarray(X_ob), np.asarray(X_in)
     y_ob = _vector(y_ob, "y_ob")
     y_in = _vector(y_in, "y_in")

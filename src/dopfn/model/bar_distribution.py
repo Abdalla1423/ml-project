@@ -65,17 +65,27 @@ class BarDistribution(torch.nn.Module):
         return torch.softmax(logits, dim=-1) @ self.mids
 
 
-def make_borders(n_bins: int, y_samples: torch.Tensor, margin: float = 0.5) -> torch.Tensor:
+def make_borders(
+    n_bins: int, y_samples: torch.Tensor, margin: float = 0.5, tail_quantile: float = 0.0
+) -> torch.Tensor:
     """Bin borders with equal prior mass per bin (quantiles of ``y_samples``), as in PFNs.
 
     The outer borders are pushed out by ``margin`` times the range of the samples, so rare large
     values still fall into proper bins. Duplicate quantiles are spread apart to keep the borders
     strictly increasing.
 
+    With ``tail_quantile`` > 0 the range is taken between the ``tail_quantile`` and
+    ``1 - tail_quantile`` quantiles instead of the minimum and maximum: a few extreme prior datasets
+    (the authors' prior: 2 in 1000 with targets beyond 100 standard deviations) would otherwise make
+    the edge bins thousands of units wide, and the bin midpoints used for the predicted mean would
+    pull every prediction with a little edge-bin mass far off. Targets beyond fall into the edge bins.
+
     Args:
         n_bins: Number of bins.
         y_samples: Normalized target values sampled from the prior, shape ``(n,)``.
         margin: Relative extension of the outermost borders.
+        tail_quantile: Quantile that sets the outer range (0: minimum and maximum); must be below
+            ``1 / n_bins``.
 
     Returns:
         Borders, shape ``(n_bins + 1,)``.
@@ -86,6 +96,10 @@ def make_borders(n_bins: int, y_samples: torch.Tensor, margin: float = 0.5) -> t
         raise ValueError(f"need at least n_bins={n_bins} samples, got {y.numel()}")
     q = torch.linspace(0, 1, n_bins + 1, dtype=torch.float64)
     borders = torch.quantile(y.double(), q)
+    if tail_quantile > 0:
+        if tail_quantile >= 1 / n_bins:
+            raise ValueError(f"tail_quantile must be below 1 / n_bins = {1 / n_bins}")
+        borders[0], borders[-1] = torch.quantile(y.double(), torch.tensor([tail_quantile, 1 - tail_quantile], dtype=torch.float64))
     span = (borders[-1] - borders[0]).clamp_min(1e-6)
     borders[0] -= margin * span
     borders[-1] += margin * span

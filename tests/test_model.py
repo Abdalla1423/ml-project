@@ -72,6 +72,21 @@ def test_all_parameters_get_gradients(model: Model) -> None:  # req M4
         assert p.grad.abs().sum() > 0, name
 
 
+
+def test_activation_checkpointing_gives_the_same_gradients() -> None:
+    torch.manual_seed(0)
+    model = Model(**SMALL).train()
+    X, y_ob = _table()
+    target = torch.randn(2, 10)
+    grads = []
+    for recompute in (False, True):
+        model.zero_grad()
+        model.activation_checkpointing = recompute
+        nll_loss(model(X, y_ob), target, model.bar).backward()
+        grads.append([p.grad.clone() for p in model.parameters()])
+    for g0, g1 in zip(*grads):
+        torch.testing.assert_close(g0, g1)
+
 def test_treatment_column_is_special(model: Model) -> None:  # req M5
     X, y_ob = _table()
     out = model(X, y_ob)
@@ -141,6 +156,15 @@ def test_make_borders() -> None:
     assert torch.all(discrete[1:] > discrete[:-1])
 
 
+def test_make_borders_ignores_rare_extremes_with_tail_quantile() -> None:
+    y = torch.cat([torch.randn(100_000), torch.tensor([2400.0, -1200.0])])  # two extreme datasets
+    plain, robust = make_borders(100, y), make_borders(100, y, tail_quantile=1e-4)
+    assert plain[-1] > 2400 and robust[-1] < 10 and robust[0] > -10
+    torch.testing.assert_close(plain[1:-1], robust[1:-1])  # inner borders unchanged
+    with pytest.raises(ValueError):
+        make_borders(100, y, tail_quantile=0.02)
+
+
 def test_nll_loss_prefers_the_right_target(model: Model) -> None:  # req M6
     dist = BarDistribution(torch.linspace(-3, 3, 21))
     logits = torch.full((2, 5, 20), -10.0)
@@ -172,7 +196,12 @@ def test_adapter_stacks_and_pads(datasets) -> None:
         assert torch.isnan(batch.X[i, :, d.n_features :]).all()
         torch.testing.assert_close(batch.y_target[i], d.y_in)
     observational = to_model_batch(datasets, target="observational")
-    torch.testing.assert_close(observational.y_target[0], datasets[0].y_in_ob)
+    for i, d in enumerate(datasets):
+        # Dont-PFN: factual treatment and factual outcome in the query rows, same covariates.
+        torch.testing.assert_close(observational.y_target[i], d.y_in_ob)
+        torch.testing.assert_close(observational.X[i, 30:, 0], d.t_in_ob)
+        torch.testing.assert_close(observational.X[i, 30:, 1 : d.n_features], d.X_in[:, 1:])
+        torch.testing.assert_close(observational.X[i, :30, : d.n_features], d.X_ob)
 
 
 def test_adapter_rejects_mixed_sizes(datasets) -> None:  # decision D2

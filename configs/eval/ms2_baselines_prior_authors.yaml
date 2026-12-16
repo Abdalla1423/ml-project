@@ -1,0 +1,14 @@
+# ms2: the baselines and the authors' Do-PFN on the held-out test set of the authors' prior, so both
+# priors' test sets have every method (configs/eval/ms2.yaml has our prior and the case studies).
+# Writes into outputs/eval/ms2 (the same score files; finished datasets are skipped).
+#   bash cluster/hydra.sh evaluate-ms2 --partition 7d --config configs/eval/ms2_baselines_prior_authors.yaml
+datasets: [prior_authors]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  s-learner: [0, 1, 2]
+  t-learner: [0, 1, 2]
+  group-means: [0]
+  do-pfn-authors: [0]
+checkpoint_dir: outputs/train
+out_dir: outputs/eval/ms2

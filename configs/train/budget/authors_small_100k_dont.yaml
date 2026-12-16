@@ -1,0 +1,35 @@
+# ms2 budget run (plan.md): Dont-PFN partner of authors_small_100k.yaml (identical except train.target and out_dir,
+# tests/test_training.py), so the 100k budget check compares Do-PFN and Dont-PFN as the 30k result runs do.
+seed: 0
+device: auto
+data: configs/data/prior_authors.yaml   # the authors' prior (D14)
+
+model:
+  n_bins: 1000
+  d_model: 128
+  n_heads: 4
+  n_layers: 4
+  d_ff: 256
+  dropout: 0.0
+
+train:
+  steps: 100000
+  batch_size: 16
+  lr: 3.0e-4
+  weight_decay: 0.0
+  warmup_steps: 1000
+  grad_clip: 1.0
+  n_train_min: 50          # observational rows per dataset, sampled per step
+  n_train_max: 1000
+  n_test: 200              # query rows per dataset
+  target: observational
+  val_every: 500
+  n_val_datasets: 256
+  val_batch_size: 32
+  n_border_datasets: 1000
+  border_tail_quantile: 1.0e-4   # outer bins from the 0.01%/99.99% quantiles (rare extreme datasets)
+  log_every: 50
+  checkpoint_every: 500
+  num_workers: 6
+  max_minutes: null
+  out_dir: outputs/train/budget_authors_small_100k_dont

@@ -1,0 +1,23 @@
+# Apptainer image for the ms2 baselines that need TabPFN (v2) (decision D11): the S- and T-learner
+# and the authors' pre-trained Do-PFN (DoPFNRegressor, Do-PFN/). Separate from dopfn.def because
+# tabpfn==2.0.9 needs scikit-learn < 1.7. Our code is not inside (PYTHONPATH, see hydra.sh).
+#
+# Built on hydra by `bash cluster/hydra.sh setup --tabpfn`. The TabPFN v2 regressor weights are
+# downloaded during the build and stored in the image, so jobs need no internet access.
+Bootstrap: docker
+From: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+%environment
+    export TABPFN_MODEL_CACHE_DIR=/opt/tabpfn
+
+%post
+    apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+    pip install --no-cache-dir "tabpfn==2.0.9" "scikit-learn<1.7" numpy matplotlib networkx pyyaml \
+        pytest dill pandas scipy tqdm einops
+    # Fetch the weights now (a tiny fit triggers the download into TABPFN_MODEL_CACHE_DIR).
+    mkdir -p /opt/tabpfn
+    TABPFN_MODEL_CACHE_DIR=/opt/tabpfn python -c "import numpy as np; from tabpfn import TabPFNRegressor; TabPFNRegressor(device='cpu').fit(np.random.rand(20, 2), np.random.rand(20))"
+    chmod -R a+rX /opt/tabpfn
+
+%test
+    python -c "import tabpfn, sklearn; print('tabpfn', tabpfn.__version__, 'sklearn', sklearn.__version__)"

@@ -80,7 +80,7 @@ def test_show_accepts_items_from_load_data(tmp_path: Path) -> None:  # req V2, V
     figure = show(samples, outfile, names=["first", "second"])
     try:
         assert len(figure.axes) == 4  # no graphs: only the two data columns per dataset
-        assert figure.axes[0].get_title(loc="left") == "first · observational"
+        assert figure.axes[0].get_title(loc="left") == "first\nObservational"
         assert outfile.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     finally:
         plt.close(figure)

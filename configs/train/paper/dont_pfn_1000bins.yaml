@@ -1,0 +1,40 @@
+# ms2 second step (plan.md, "Paper recipe"): the authors' training recipe as stored in their checkpoint
+# (docs/paper-notes.md, "The authors' checkpoint"), with our 7.35M model on the authors' prior.
+# paper_1000bins (plan.md, 2026-12-11): dont_pfn.yaml with 1000 output bins instead of 100 (the bin test
+# showed the 100 bins cost the 7.35M model 5-15x in error). Identical to dont_pfn.yaml except n_bins and
+# out_dir; Do/Dont pair identical except train.target and out_dir (tests/test_training.py).
+# Not copied (their pipeline is not released): one token per row group, feature rotation, quantization.
+seed: 0
+device: auto
+data: configs/data/prior_authors.yaml   # the authors' prior (D14)
+
+model:
+  n_bins: 1000             # the one change (checkpoint: num_buckets 100)
+  d_model: 192             # emsize 192
+  n_heads: 6               # nhead 6
+  n_layers: 12             # nlayers 12
+  d_ff: 768                # nhid_factor 4
+  dropout: 0.0             # dropout 0.0
+
+train:
+  steps: 262144            # 2048 epochs x 128 steps
+  batch_size: 4            # batch_size 4
+  lr: 8.485281374238571e-05  # lr (Adam, no weight decay)
+  weight_decay: 0.0
+  warmup_steps: 32768      # warmup_epochs 256 x 128 steps, then cosine to 0 (verified from the optimizer state)
+  grad_clip: 1.0           # not in the checkpoint config; ours
+  n_rows: 2200             # seq_len 2200; paper Algorithm 1: n_test = M_max - n_train
+  n_train_min: 10          # m_min 10
+  n_train_max: 2190        # M_max - min_test (10)
+  target: observational
+  val_every: 4096          # 64 validations (each is 256 datasets x 2200 rows)
+  n_val_datasets: 256
+  val_batch_size: 8
+  n_border_datasets: 1000
+  border_tail_quantile: 1.0e-4   # our fix for rare extreme datasets (plan.md, bin borders)
+  log_every: 128
+  checkpoint_every: 1024
+  num_workers: 6
+  max_minutes: null
+  mixed_precision: true    # train_mixed_precision True (we use bf16 autocast)
+  out_dir: outputs/train/paper_1000bins_dont_pfn

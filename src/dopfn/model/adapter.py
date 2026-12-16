@@ -47,9 +47,10 @@ def to_model_batch(
     Args:
         samples: Datasets from ``dopfn.data.load_data``.
         device: Target device.
-        target: ``"interventional"`` trains on ``y_in`` (Do-PFN). ``"observational"`` trains on
-            the factual outcomes ``y_in_ob`` of the query rows (plain regression, a sanity check
-            and Dont-PFN in ms2).
+        target: ``"interventional"`` trains on ``y_in`` under ``do(X_in[:, 0])`` (Do-PFN).
+            ``"observational"`` (Dont-PFN) trains on the factual outcomes ``y_in_ob`` with the
+            factual treatment ``t_in_ob`` in the query rows, i.e. on ordinary observational rows
+            as in the paper (Appendix D.3). The covariates are the same for both targets.
 
     Returns:
         The batch.
@@ -68,7 +69,12 @@ def to_model_batch(
     n_features = max(s.n_features for s in samples)
     X = torch.full((len(samples), n_ob + n_in, n_features), float("nan"))
     for i, s in enumerate(samples):
-        X[i, :, : s.n_features] = torch.cat([s.X_ob, s.X_in])
+        X_in = s.X_in
+        if target == "observational":
+            # Dont-PFN: ordinary observational query rows, i.e. the factual treatment that produced
+            # y_in_ob (not the intervention value X_in[:, 0]). Covariates are the same for both.
+            X_in = torch.cat([s.t_in_ob[:, None], s.X_in[:, 1:]], dim=1)
+        X[i, :, : s.n_features] = torch.cat([s.X_ob, X_in])
     y_target = torch.stack([s.y_in if target == "interventional" else s.y_in_ob for s in samples])
     return ModelBatch(
         X=X.to(device),

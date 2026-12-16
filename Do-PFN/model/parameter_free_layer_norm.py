@@ -216,4 +216,7 @@ class ParameterFreeLayerNormTriton(nn.LayerNorm):
             r = LayerNormF.apply(x.reshape(-1, x.shape[-1]), (x.shape[-1],), self.eps)
             return r.reshape(*x_shape).to(x_type)
         else:
-            return super().forward(x)
+            # MODIFIED (dopfn replication): cast back to the input dtype like the Triton
+            # path above; under fp16 autocast nn.LayerNorm returns float32, which breaks
+            # src.set_(...) in layer.py when Triton is unavailable (no C compiler).
+            return super().forward(x).to(x.dtype)

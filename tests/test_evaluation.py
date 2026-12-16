@@ -96,3 +96,18 @@ def test_degenerate_outcome_still_contributes_to_unnormalized_scores() -> None:
     assert np.isnan(normalized_mse(np.zeros(2), np.ones(2)))
     with pytest.raises(ValueError, match="at least one"):
         evaluate(model, [])
+
+
+def test_dataset_scores_normalize_everything_by_the_outcome_range() -> None:  # req ms2 R1, L3
+    from dopfn.evaluation import dataset_scores
+
+    y_in = np.array([0.0, 2.0, 4.0])  # range 4
+    cate = np.array([1.0, 1.0, 1.0])
+    scores = dataset_scores(y_in, cate, y_in + 2.0, cate + np.array([0.0, 0.0, 3.0]))
+    assert scores["range"] == 4.0
+    np.testing.assert_allclose(scores["outcome_nmse"], 4.0 / 16)
+    np.testing.assert_allclose(scores["cate_nmse"], 3.0 / 16)
+    np.testing.assert_allclose(scores["ate_nmse"], 1.0 / 16)  # mean CATE error 1, squared, / range^2
+    # A true ATE of 0 is fine (the relative ATE error would be undefined).
+    assert np.isfinite(dataset_scores(y_in, np.zeros(3), y_in, np.ones(3))["ate_nmse"])
+    assert np.isnan(dataset_scores(np.ones(3), cate, np.ones(3), cate)["outcome_nmse"])

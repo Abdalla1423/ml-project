@@ -1,0 +1,11 @@
+# ms2 second step (plan.md, "Paper recipe"): Do-PFN and Dont-PFN seed 0 trained with the authors' recipe
+# (configs/train/paper/), checkpoints in outputs/train/paper/, on both prior test sets and the case studies.
+datasets: [prior, prior_authors, observed_confounder, observed_mediator, confounder_mediator,
+           unobserved_confounder, backdoor_criterion, frontdoor_criterion, common_effect]
+n_prior_datasets: 256
+n_case_study_datasets: null
+methods:
+  do-pfn: [0]
+  dont-pfn: [0]
+checkpoint_dir: outputs/train/paper
+out_dir: outputs/eval/paper

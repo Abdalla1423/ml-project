@@ -5,6 +5,16 @@ Reference requirement IDs from `requirements.md` (e.g. M1, R3).
 
 ## Log
 
+- 2026-12-10 (B): ms1 was submitted. Feedback from the graders (point deductions):
+  1. −5: the report does not match the code. It says case-study queries use post-intervention values
+     (`x_int`); the code and our prior use the observational values (`x_obs`, decision D5).
+  2. −4: style. Hard to follow at times, unnecessary detail. Focus on findings and learnings. Round
+     numbers.
+  3. −3: metrics. Use the normalized MSE instead of the relative ATE error (explodes for ATE → 0).
+     Report medians and the distribution over datasets. Add an uncertainty measure to the tables
+     (e.g. std over seeds or datasets).
+  These are carried into ms2 as requirements L1–L3 (`../ms2/requirements.md`).
+
 - 2026-11-15 (B): report material extended for the sheet's "Dataset overview": case-study example
   figures made with `show` (new `names` argument; without `graphs` the graph column is left out) and
   an overlap statistic in `tab_prior_stats.tex`. The case-study examples also show a failure: with
