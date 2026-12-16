@@ -1,9 +1,19 @@
 # ms2 report brief
 
 Context for writing the ms2 report: what the sheet asks, what we ran and why, what came out, where
-the material is, and what is still open. State: 2026-12-16, all runs finished and evaluated, branch
-`b/ms2`. The details behind every point are in `plan.md` (decisions and reasoning), `status.md`
-(run tracker and log) and `docs/decisions.md` (D10-D15).
+the material is, and what is still open. State: 2026-12-17, all runs finished and evaluated, all
+code and report material on `main`.
+
+**Start here.**
+- Run `git pull` on `main`.
+- Read this file, then open `docs/milestones/ms2/report/`. It has one folder per result, and each
+  folder's `README.md` lists its figures and tables with suggested captions.
+- The details behind every point are in `docs/milestones/ms2/plan.md` (decisions and reasoning),
+  `docs/milestones/ms2/status.md` (run tracker and log, newest first), `docs/decisions.md`
+  (D10-D15) and `docs/paper-notes.md` (the paper, and how the authors' prior differs from ours).
+- Paths: `plan.md`, `status.md`, `requirements.md` are in `docs/milestones/ms2/`. Short paths
+  such as `authors/fig_cate`, `ours/tab_prior_overview.md` or `tab_cost.md` point into
+  `docs/milestones/ms2/report/` (a bare table name exists in every result folder).
 
 ## 1. What the sheet asks
 
@@ -172,7 +182,7 @@ The captions are suggested in each folder's `README.md`. Main figures come from 
 
 ## 6. Code changes in ms2
 
-All changes are on `b/ms2`, about 80 commits ahead of `main`, merged later through one pull request.
+All changes are on `main` (merged from `b/ms2`).
 
 - **`dopfn/experiment.py`:** `train_apply(method, dataset, ...)` from the sheet. It loads data,
   loads a checkpoint or trains, and returns outcomes and CATEs per test dataset. Methods: `do-pfn`,
@@ -215,7 +225,7 @@ Raw results are on Hydra in `~/ml-project/outputs/` (not in git). Everything the
   `plan.md`.
 - **Before submitting:**
   - the full `pytest` on Hydra on the submitted commit (S2);
-  - the pull request `b/ms2` → `main`, reviewed by A and C;
+  - if report work changes code or material, a pull request into `main`;
   - tag `ms2` and push it (S4);
   - submit the PDF on ISIS (S5).
 

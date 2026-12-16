@@ -7,6 +7,7 @@ Before starting any work, read:
 2. `docs/milestones/ms2/plan.md` (team split, dependencies)
 3. `docs/milestones/ms2/status.md` (what is done, what is next)
 4. `docs/decisions.md` (open and agreed interface decisions)
+5. `docs/milestones/ms2/report-brief.md` (context for the ms2 report: runs, results, outline, open items)
 
 Read `docs/paper-notes.md` whenever paper details matter (prior, Algorithm 1, model, evaluation).
 External links are in `docs/resources.md`. The paper PDF is in `docs/papers/`.
